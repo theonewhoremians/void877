@@ -154,26 +154,31 @@
 }
 
 @keyframes insight-shimmer {
-  from { transform: translateX(-110%); }
+  from { transform: translateX(-120%); }
   to { transform: translateX(360%); }
 }
 
-.insight-shimmer {
+.insight-loading-header,
+.insight-loading-header * {
+  animation: none !important;
+}
+
+.insight-shimmer-surface {
   position: relative;
   isolation: isolate;
   overflow: hidden;
 }
 
-.insight-shimmer::after {
+.insight-shimmer-surface::after {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 16%), transparent);
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgb(0 0 0 / 42%), transparent);
   content: "";
   pointer-events: none;
   animation: insight-shimmer 1.1s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .insight-shimmer::after { animation: none; }
+  .insight-shimmer-surface::after { animation: none; }
 }
