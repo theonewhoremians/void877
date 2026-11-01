@@ -40,6 +40,7 @@ const AGE_EDITED_KEYS_KEY = "reel-insights-age-edited-keys-v1";
 const LAYOUTS_KEY = "reel-insights-layouts-v1";
 const LICENSE_REVALIDATE_MS = 60_000;
 const GRAPH_POINT_COUNT = 32;
+const WATCH_GRAPH_POINT_COUNT = 40;
 function resamplePoints(points: number[], count = GRAPH_POINT_COUNT) {
   if (points.length === count) return points.slice();
   if (points.length < 2) return Array.from({ length: count }, () => points[0] ?? 0);
@@ -73,7 +74,7 @@ const defaultViewsTypical = resamplePoints([
 ]);
 const defaultWatch = resamplePoints([
   15, 20, 26, 33, 41, 50, 58, 66, 74, 82, 90, 100, 110, 118, 126, 132,
-]);
+], WATCH_GRAPH_POINT_COUNT);
 const defaultLikes = resamplePoints([
   125, 115, 105, 95, 88, 82, 78, 72, 68, 60, 55, 48, 42, 38, 32, 28,
 ]);
@@ -101,7 +102,7 @@ const LIKES_PRESET_TEMPLATES: WatchTemplate[] = [
   { id: "likes-223-tail", name: "Long tail · 2:23", points: [58, 96, 116, 126, 122, 130, 125, 130, 127, 130, 126, 129, 125, 130, 127, 130, 126, 130, 125, 130, 128, 130, 126, 130, 82, 130, 127, 130, 118, 130, 128, 86], visibleUntil: -1, xEnd: "2:23", yTop: "20%", yMid: "10%" },
 ];
 
-async function watchPatternFromImage(file: File, pointCount = GRAPH_POINT_COUNT): Promise<WatchTemplate> {
+async function watchPatternFromImage(file: File, pointCount = WATCH_GRAPH_POINT_COUNT): Promise<WatchTemplate> {
   const bitmap = await createImageBitmap(file);
   const canvas = document.createElement("canvas");
   const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
@@ -634,11 +635,11 @@ function useLocalData() {
             : {}),
           viewsMain: resamplePoints(viewsMain),
           viewsTypical: resamplePoints(viewsTypical),
-          watch: resamplePoints(watch),
+          watch: resamplePoints(watch, WATCH_GRAPH_POINT_COUNT),
           likesOverTime: resamplePoints(likesOverTime),
           viewsMainVisibleUntil: remapVisibleUntil(stored.viewsMainVisibleUntil ?? -1, viewsMain.length),
           viewsTypicalVisibleUntil: remapVisibleUntil(stored.viewsTypicalVisibleUntil ?? -1, viewsTypical.length),
-          watchVisibleUntil: remapVisibleUntil(stored.watchVisibleUntil ?? -1, watch.length),
+          watchVisibleUntil: remapVisibleUntil(stored.watchVisibleUntil ?? -1, watch.length, WATCH_GRAPH_POINT_COUNT),
           likesVisibleUntil: remapVisibleUntil(stored.likesVisibleUntil ?? -1, likesOverTime.length),
         };
         latestDataRef.current = restoredData;
@@ -1077,8 +1078,8 @@ function ReelInsightsPage() {
   const applyWatchTemplate = (template: WatchTemplate) => {
     save({
       ...data,
-      watch: resamplePoints(template.points),
-      watchVisibleUntil: remapVisibleUntil(template.visibleUntil, template.points.length),
+      watch: resamplePoints(template.points, WATCH_GRAPH_POINT_COUNT),
+      watchVisibleUntil: remapVisibleUntil(template.visibleUntil, template.points.length, WATCH_GRAPH_POINT_COUNT),
       ...syncedDurationFields(template.xEnd),
     });
     setEditing(true);
@@ -1246,7 +1247,16 @@ function ReelInsightsPage() {
     if (persistLayouts([...savedLayouts, layout])) setIsLayoutsOpen(false);
   };
   const applyLayout = (layout: SavedLayout) => {
-    save({ ...defaultData, ...layout.data });
+    save({
+      ...defaultData,
+      ...layout.data,
+      watch: resamplePoints(layout.data.watch ?? defaultWatch, WATCH_GRAPH_POINT_COUNT),
+      watchVisibleUntil: remapVisibleUntil(
+        layout.data.watchVisibleUntil ?? -1,
+        layout.data.watch?.length ?? defaultWatch.length,
+        WATCH_GRAPH_POINT_COUNT,
+      ),
+    });
     setThumb(layout.thumb);
     setChartThumb(layout.chartThumb);
     setImportedThumb(layout.importedThumb);
@@ -2994,6 +3004,14 @@ function EditableSingleChart({
       }, 2_000);
     }
   };
+  const startPointDrag = (event: React.PointerEvent<SVGSVGElement>) => {
+    trackTemplatePointer(event);
+    if (!showHandles || templatePointers.current.size >= 2) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const index = Math.round(fraction * (data.length - 1));
+    drag.onPointerDown(index)(event);
+  };
   const moveTemplatePointer = (event: React.PointerEvent<SVGSVGElement>) => {
     const start = templatePointers.current.get(event.pointerId);
     if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12) clearTemplateTimer();
@@ -3020,7 +3038,7 @@ function EditableSingleChart({
         viewBox={`0 0 ${width} ${height}`}
         preserveAspectRatio="none"
         className="absolute inset-0 left-10 right-0 h-[calc(100%-1.5rem)] w-[calc(100%-2.5rem)] touch-none"
-        onPointerDown={trackTemplatePointer}
+        onPointerDown={startPointDrag}
         onPointerMove={(event) => { moveTemplatePointer(event); if (templatePointers.current.size < 2) drag.onPointerMove(event); }}
         onPointerUp={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); }}
         onPointerLeave={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); }}
@@ -3051,7 +3069,7 @@ function EditableSingleChart({
           d={pathFromPoints(displayedData, width, data.length)}
           fill="none"
           stroke="#eb22d4"
-          strokeWidth="3.5"
+          strokeWidth="4.2"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -3061,13 +3079,12 @@ function EditableSingleChart({
               key={index}
               cx={(index * width) / (data.length - 1)}
               cy={y}
-              r={8}
+              r={5}
               fill="#eb22d4"
               fillOpacity="0.25"
               stroke="#eb22d4"
               strokeWidth="2"
               style={{ cursor: "ns-resize" }}
-              onPointerDown={drag.onPointerDown(index)}
             />
           ))}
       </svg>
