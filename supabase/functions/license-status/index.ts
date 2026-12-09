@@ -4,7 +4,7 @@ import { createLicenseSession, db, isUsable, licenseSessionNeedsRefresh, publicL
 Deno.serve(async request => { const preflight = options(request); if (preflight) return preflight; try {
   if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
   const claims = await verifyToken(request, true); const { data, error } = await db.from("licenses").select("*").eq("id", claims.sub).maybeSingle(); if (error) throw error;
-  const license = data as License | null; if (!license || license.device_id !== claims.did || !isUsable(license)) return json({ error: "License is not active." }, 403);
+  const license = data as License | null; if (!license || license.device_id !== claims.did || license.editor_type !== claims.editorType || !isUsable(license)) return json({ error: "License is not active." }, 403);
   if (licenseSessionNeedsRefresh(claims)) return json(await createLicenseSession(license));
   return json({ license: publicLicense(license) });
 } catch (error) { return json({ error: error instanceof Error ? error.message : "Status check failed." }, 401); } });

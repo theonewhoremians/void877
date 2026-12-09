@@ -1,8 +1,8 @@
 import { json, options } from "../_shared/cors.ts";
-import { db, randomCode, requireAdmin } from "../_shared/license.ts";
+import { cleanEditorType, db, randomCode, requireAdmin } from "../_shared/license.ts";
 
 const durations = new Set([1, 7, 30, 90, 100, 180, 365]);
-const adminLicenseColumns = "access_code, plan, active, duration_days, activated_at, expires_at, device_id, activation_count, notes";
+const adminLicenseColumns = "access_code, editor_type, plan, active, duration_days, activated_at, expires_at, device_id, activation_count, notes";
 
 Deno.serve(async (request) => {
   const preflight = options(request);
@@ -19,6 +19,7 @@ Deno.serve(async (request) => {
     }
 
     const plan = String(body.plan ?? "").trim();
+    const editorType = cleanEditorType(body.editorType ?? "single");
     const notes = body.notes == null ? null : String(body.notes).trim();
     if (!plan || plan.length > 80 || (notes && notes.length > 2000)) {
       throw new Error("Invalid license details.");
@@ -29,7 +30,7 @@ Deno.serve(async (request) => {
       const access_code = randomCode();
       const { data, error } = await db
         .from("licenses")
-        .insert({ access_code, plan, duration_days: durationDays, notes })
+        .insert({ access_code, editor_type: editorType, plan, duration_days: durationDays, notes })
         .select(adminLicenseColumns)
         .single();
 

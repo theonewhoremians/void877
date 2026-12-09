@@ -1,13 +1,13 @@
 import { corsHeaders, json, options } from "../_shared/cors.ts";
-import { cleanCode, cleanDevice, createLicenseSession, db, type License } from "../_shared/license.ts";
+import { cleanCode, cleanDevice, cleanEditorType, createLicenseSession, db, type License } from "../_shared/license.ts";
 
 Deno.serve(async request => {
   const preflight = options(request); if (preflight) return preflight;
   try {
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-    const body = await request.json(); const code = cleanCode(body.accessCode); const deviceId = cleanDevice(body.deviceId);
+    const body = await request.json(); const code = cleanCode(body.accessCode); const deviceId = cleanDevice(body.deviceId); const editorType = cleanEditorType(body.editorType ?? "single");
     if (String(body.appVersion ?? "").length > 80) throw new Error("Invalid app version.");
-    const { data, error } = await db.rpc("activate_license", { p_access_code: code, p_device_id: deviceId });
+    const { data, error } = await db.rpc("activate_license", { p_access_code: code, p_device_id: deviceId, p_editor_type: editorType });
     if (error) {
       const m = error.message;
       if (m.includes("DEVICE_MISMATCH")) return json({ error: "License already activated on another device." }, 409);

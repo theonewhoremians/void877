@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { PageEditor } from "@/lib/page-editor";
+import { PageEditorAccess } from "@/lib/page-editor";
 import {
   ArrowLeft,
   Info,
@@ -804,6 +804,7 @@ function ReelInsightsPage() {
     useState<ThumbnailAspectRatio>("square");
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isPageEditor, setIsPageEditor] = useState(false);
+  const [editorModeLoaded, setEditorModeLoaded] = useState(false);
   const [isTrendLoading, setIsTrendLoading] = useState(false);
   const [topGap, setTopGap] = useState(false);
   const [isLayoutsOpen, setIsLayoutsOpen] = useState(false);
@@ -845,6 +846,7 @@ function ReelInsightsPage() {
 
   useEffect(() => {
     try { setIsPageEditor(localStorage.getItem(PAGE_EDITOR_MODE_KEY) === "page"); } catch {}
+    setEditorModeLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -879,6 +881,7 @@ function ReelInsightsPage() {
   }, []);
 
   useEffect(() => {
+    if (!editorModeLoaded || isPageEditor) return;
     let active = true;
 
     // Keep local development testable without weakening production licensing.
@@ -909,9 +912,9 @@ function ReelInsightsPage() {
           return;
         }
 
-        const status = await getLicenseStatus(session.token);
+        const status = await getLicenseStatus(session.token, "single");
         if (status.token && status.expiresAt) {
-          saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license });
+          saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license }, "single");
         }
         if (active) setAccess("allowed");
       } catch (error) {
@@ -948,7 +951,7 @@ function ReelInsightsPage() {
       window.removeEventListener("online", handleWindowFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [navigate]);
+  }, [navigate, editorModeLoaded, isPageEditor]);
 
   useEffect(() => {
     try {
@@ -970,8 +973,6 @@ function ReelInsightsPage() {
     } catch {}
   }, []);
 
-  if (access !== "allowed") return <AccessGate />;
-
   const swapToPageEditor = () => {
     flushPendingSave();
     setIsMoreMenuOpen(false);
@@ -982,6 +983,10 @@ function ReelInsightsPage() {
     setIsPageEditor(false);
     try { localStorage.setItem(PAGE_EDITOR_MODE_KEY, "single"); } catch {}
   };
+
+  if (!editorModeLoaded) return <AccessGate />;
+  if (isPageEditor) return <PageEditorAccess onExit={swapToSingleEditor} />;
+  if (access !== "allowed") return <AccessGate />;
 
   const onPickThumb = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1363,8 +1368,6 @@ function ReelInsightsPage() {
       setIsImporting(false);
     }
   };
-
-  if (isPageEditor) return <PageEditor onExit={swapToSingleEditor} />;
 
   return (
     <div

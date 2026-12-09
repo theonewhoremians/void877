@@ -1,4 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  activateLicense,
+  clearSession,
+  createDeviceId,
+  getLicenseStatus,
+  isLicenseDenied,
+  loadSession,
+  saveSession,
+} from "@/services/license";
 import {
   ArrowLeft,
   BatteryFull,
@@ -20,6 +29,7 @@ type PageTab = "Home" | "Performance" | "Content" | "Audience";
 type PageValues = Record<string, string>;
 
 const PAGE_VALUES_KEY = "reel-insights-page-editor-data-v1";
+const PRIMARY_PINK = "#eb22d4";
 
 const initialPageValues: PageValues = {
   dashboardTitle: "Your dashboard",
@@ -96,7 +106,7 @@ function EditValue({
       contentEditable
       suppressContentEditableWarning
       spellCheck={false}
-      className={`cursor-text rounded-sm outline-none hover:bg-white/5 focus:bg-white/10 focus:ring-1 focus:ring-fuchsia-400/70 ${className}`}
+      className={`cursor-text rounded-sm outline-none hover:bg-white/5 focus:bg-white/10 focus:ring-1 focus:ring-[#eb22d4]/70 ${className}`}
       onBlur={(event) => {
         const value = (event.currentTarget.textContent ?? "").trim();
         if (value !== (values[field] ?? "")) onChange(field, value);
@@ -238,7 +248,7 @@ function TrendChart({ audience = false }: { audience?: boolean }) {
         <line x1="0" y1="10" x2="320" y2="10" stroke="rgba(255,255,255,.09)" />
         {!audience ? <line x1="0" y1="70" x2="320" y2="70" stroke="rgba(255,255,255,.08)" /> : null}
         <line x1="0" y1="130" x2="320" y2="130" stroke="rgba(255,255,255,.09)" />
-        <path d={points} fill="none" stroke="#d927d4" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={points} fill="none" stroke={PRIMARY_PINK} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       <div className="absolute bottom-0 left-9 right-0 flex justify-between text-[10px] text-white/55">
         <span>7 Nov</span><span>22 Nov</span><span>6 Dec</span>
@@ -271,7 +281,7 @@ function ContentTypeRows({ values, onChange, interactions = false }: { values: P
             <EditValue values={values} field={field} onChange={onChange} className="font-semibold" />
           </div>
           <div className="h-[9px] rounded-full bg-[#293035]">
-            {label === "Reels" ? <div className="flex h-full w-[100%] overflow-hidden rounded-full"><span className="w-[14%] bg-[#d327d2]" /><span className="flex-1 bg-[#e17bdd]" /></div> : null}
+            {label === "Reels" ? <div className="flex h-full w-[100%] overflow-hidden rounded-full"><span className="w-[14%] bg-[#eb22d4]" /><span className="flex-1 bg-[#e17bdd]" /></div> : null}
           </div>
         </div>
       ))}
@@ -327,7 +337,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
             <div className="mt-0.5 text-[18px] font-semibold leading-6">{edit("views")}</div>
             <div className="mt-0.5 text-[11px] text-white/55">{edit("viewsChange")}</div>
             <svg viewBox="0 0 150 62" preserveAspectRatio="none" className="mt-auto h-[60px] w-full">
-              <path d="M1 46 L9 40 L17 43 L25 27 L33 45 L43 40 L52 38 L60 14 L69 44 L78 36 L86 39 L94 48 L102 40 L112 42 L122 41 L132 44 L141 20 L149 45" fill="none" stroke="#d927d4" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M1 46 L9 40 L17 43 L25 27 L33 45 L43 40 L52 38 L60 14 L69 44 L78 36 L86 39 L94 48 L102 40 L112 42 L122 41 L132 44 L141 20 L149 45" fill="none" stroke={PRIMARY_PINK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <div className="mt-1 flex justify-between text-[9px] text-white/55"><span>7 Nov</span><span>6 Dec</span></div>
           </div>
@@ -372,7 +382,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
 
       <PageCard>
         <SectionTitle>Views by content type</SectionTitle>
-        <Legend items={[["Followers", "#d327d2"], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
+        <Legend items={[["Followers", PRIMARY_PINK], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
         <ContentTypeRows values={values} onChange={update} />
       </PageCard>
 
@@ -383,7 +393,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
             <button key={item} type="button" onClick={() => setInteractionFilter(item)} className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] ${interactionFilter === item ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>{item === "Likes" ? "♡ " : item === "Comments" ? "▢ " : item === "Reposts" ? "⟳ " : ""}{item}</button>
           ))}
         </div>
-        <Legend items={[["Followers", "#d327d2"], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
+        <Legend items={[["Followers", PRIMARY_PINK], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
         <ContentTypeRows values={values} onChange={update} interactions />
       </PageCard>
     </div>
@@ -438,7 +448,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         </div>
         <div className="mt-6">
           <SectionTitle>Age range</SectionTitle>
-          <Legend items={[["Women", "#d327d2"], ["Men", "#e17bdd"]]} />
+          <Legend items={[["Women", PRIMARY_PINK], ["Men", "#e17bdd"]]} />
           <div className="mt-5 space-y-4">
             {[
               ["age1Label", "age1", "age1Women", "age1Men"], ["age2Label", "age2", "age2Women", "age2Men"],
@@ -486,8 +496,8 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
             <button key={day} type="button" onClick={() => setActiveDay(day)} className={`h-9 rounded-full border text-[11px] ${activeDay === day ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>{day}</button>
           ))}
         </div>
-        <div className="mt-5 flex h-24 items-end justify-center gap-1.5 border-b border-[#d927d4]">
-          {[28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58].map((height, index) => <div key={index} className="w-9 rounded-t-md bg-[#d927d4]" style={{ height: `${height}%` }} />)}
+        <div className="mt-5 flex h-24 items-end justify-center gap-1.5 border-b" style={{ borderColor: PRIMARY_PINK }}>
+          {[28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58].map((height, index) => <div key={index} className="w-9 rounded-t-md" style={{ height: `${height}%`, backgroundColor: PRIMARY_PINK }} />)}
         </div>
       </PageCard>
     </div>
@@ -534,6 +544,130 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         </div>
       </div>
     </div>
+  );
+}
+
+export function PageEditorAccess({ onExit }: { onExit: () => void }) {
+  const [access, setAccess] = useState<"checking" | "required" | "allowed">("checking");
+  const [code, setCode] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let inFlight = false;
+
+    if (import.meta.env.DEV) {
+      setAccess("allowed");
+      return () => { active = false; };
+    }
+
+    const check = async (initial = false) => {
+      const session = loadSession("page");
+      if (!session) {
+        if (active) setAccess("required");
+        return;
+      }
+      if (initial && active) setAccess("checking");
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const status = await getLicenseStatus(session.token, "page");
+        if (status.token && status.expiresAt) {
+          saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license }, "page");
+        }
+        if (active) setAccess("allowed");
+      } catch (error) {
+        if (isLicenseDenied(error)) {
+          clearSession("page");
+          if (active) {
+            setMessage("This Page editor key has expired or been disabled. Enter a valid Page editor key to continue.");
+            setAccess("required");
+          }
+        } else if (initial && active) {
+          setAccess("checking");
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    void check(true);
+    const intervalId = window.setInterval(() => { void check(); }, 60_000);
+    const handleFocus = () => { void check(); };
+    const handleVisibility = () => { if (document.visibilityState === "visible") void check(); };
+    window.addEventListener("focus", handleFocus);
+    window.addEventListener("online", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("online", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await activateLicense(code, createDeviceId(), import.meta.env.VITE_APP_VERSION ?? "web", "page");
+      setCode("");
+      setAccess("allowed");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Page editor activation failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (access === "allowed") return <PageEditor onExit={onExit} />;
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#0c0f14] p-6 text-white">
+      <section className="w-full max-w-sm rounded-2xl border border-white/10 bg-zinc-900 p-7 shadow-2xl">
+        <p className="text-xs font-semibold uppercase tracking-[.2em]" style={{ color: PRIMARY_PINK }}>EditFlow</p>
+        <h1 className="mt-2 text-2xl font-semibold">Page editor access</h1>
+        {access === "checking" ? (
+          <p className="mt-3 text-zinc-400">Checking Page editor access…</p>
+        ) : (
+          <>
+            <p className="mt-2 text-sm text-zinc-400">Enter a Page editor key to continue.</p>
+            <form className="mt-6 space-y-4" onSubmit={submit}>
+              <label className="block text-sm text-zinc-300">
+                Page editor key
+                <input
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.toUpperCase())}
+                  placeholder="A8KD-4F9Q-LX7P"
+                  required
+                  maxLength={14}
+                  autoComplete="off"
+                  autoFocus
+                  className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
+                  style={{ caretColor: PRIMARY_PINK }}
+                />
+              </label>
+              {message && <p role="alert" className="text-sm text-red-400">{message}</p>}
+              <button
+                disabled={busy}
+                className="w-full rounded-lg px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                style={{ backgroundColor: PRIMARY_PINK }}
+              >
+                {busy ? "Checking key…" : "Continue to Page editor"}
+              </button>
+            </form>
+          </>
+        )}
+        <button type="button" onClick={onExit} className="mt-5 text-sm text-zinc-400 underline underline-offset-4">
+          Back to Single editor
+        </button>
+      </section>
+    </main>
   );
 }
 

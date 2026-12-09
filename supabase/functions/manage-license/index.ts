@@ -2,7 +2,7 @@ import { json, options } from "../_shared/cors.ts";
 import { cleanCode, db, requireAdmin } from "../_shared/license.ts";
 
 // Keep the list response small while retaining every field the dashboard displays.
-const adminLicenseColumns = "id, access_code, plan, active, duration_days, activated_at, expires_at, device_id, activation_count, notes, created_at";
+const adminLicenseColumns = "id, access_code, editor_type, plan, active, duration_days, activated_at, expires_at, device_id, activation_count, notes, created_at";
 
 Deno.serve(async (request) => {
   const preflight = options(request);

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 
 type License = {
   access_code: string;
+  editor_type: "single" | "page";
   plan: string;
   active: boolean;
   duration_days: number | null;
@@ -69,6 +70,7 @@ function AdminPage() {
   const [licenses, setLicenses] = useState<License[]>([]);
   const [query, setQuery] = useState("");
   const [plan, setPlan] = useState("Premium");
+  const [editorType, setEditorType] = useState<"single" | "page">("single");
   const [duration, setDuration] = useState("30");
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -161,6 +163,7 @@ function AdminPage() {
     try {
       const data = await invoke("create-license", key.trim(), {
         plan,
+        editorType,
         durationDays: duration === "lifetime" ? null : Number(duration),
       });
 
@@ -173,7 +176,7 @@ function AdminPage() {
         setLicenses((current) => [data.license!, ...current]);
       }
 
-      setNotice(`Created: ${data.license.access_code}`);
+      setNotice(`Created ${editorType === "page" ? "Page editor" : "Single editor"} key: ${data.license.access_code}`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Create failed.");
     } finally {
@@ -209,10 +212,11 @@ function AdminPage() {
 
   function exportCsv() {
     const rows = [
-      "Access Code,Plan,Active,Expiry,Activated,Device ID,Remaining Days",
+      "Access Code,Editor,Plan,Active,Expiry,Activated,Device ID,Remaining Days",
       ...licenses.map((license) =>
         [
           license.access_code,
+          license.editor_type === "page" ? "Page editor" : "Single editor",
           license.plan,
           license.active,
           expiryLabel(license),
@@ -267,6 +271,17 @@ function AdminPage() {
           onSubmit={create}
           className="flex flex-wrap gap-3 rounded-xl border border-white/10 bg-zinc-900 p-4"
         >
+          <label className="flex items-center gap-2 text-sm text-zinc-300">
+            Key for
+            <select
+              value={editorType}
+              onChange={(event) => setEditorType(event.target.value as "single" | "page")}
+              className="rounded bg-black px-3 py-2 text-white"
+            >
+              <option value="single">Single editor</option>
+              <option value="page">Page editor</option>
+            </select>
+          </label>
           <input
             value={plan}
             onChange={(event) => setPlan(event.target.value)}
@@ -288,7 +303,7 @@ function AdminPage() {
             disabled={isCreating}
             className="rounded bg-fuchsia-500 px-4 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isCreating ? "Creating..." : "Create license"}
+            {isCreating ? "Creating..." : `Create ${editorType === "page" ? "Page editor" : "Single editor"} key`}
           </button>
         </form>
 
@@ -324,6 +339,7 @@ function AdminPage() {
               <tr>
                 {[
                   "Code",
+                  "Editor",
                   "Plan",
                   "Status",
                   "Expiry / remaining",
@@ -347,6 +363,7 @@ function AdminPage() {
                     style={{ contentVisibility: "auto", containIntrinsicSize: "52px" }}
                   >
                     <td className="p-3 font-mono">{license.access_code}</td>
+                    <td className="p-3">{license.editor_type === "page" ? "Page editor" : "Single editor"}</td>
                     <td className="p-3">{license.plan}</td>
                     <td className="p-3">{license.active ? "Active" : "Disabled"}</td>
                     <td className="p-3">{expiryLabel(license)}</td>
