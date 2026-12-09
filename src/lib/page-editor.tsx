@@ -463,11 +463,11 @@ function ContentTypeRows({ values, onChange, interactions = false }: { values: P
           <div className="h-[9px] rounded-full bg-[#293035]">
             {label === "Reels" ? (
               <div className="flex h-full w-full overflow-hidden rounded-full">
-                <span className="h-full" style={{ flex: 14, background: PRIMARY_PINK }} />
-                <span className="h-full w-[2px] shrink-0 rounded-full bg-[#0b1013]" />
-                <span className="h-full min-w-0" style={{ flex: 85, background: "#e17bdd" }} />
-                <span className="h-full w-[2px] shrink-0 rounded-full bg-[#0b1013]" />
-                <span className="h-full min-w-[2px]" style={{ flex: 1, background: "#371936" }} />
+                <span className="h-full rounded-full" style={{ flex: 14, background: PRIMARY_PINK }} />
+                <span className="h-full w-[3px] shrink-0 rounded-full bg-[#0b1013]" />
+                <span className="h-full min-w-0 rounded-full" style={{ flex: 85, background: "#e17bdd" }} />
+                <span className="h-full w-[3px] shrink-0 rounded-full bg-[#0b1013]" />
+                <span className="h-full min-w-[3px] rounded-full" style={{ flex: 1, background: "#371936" }} />
               </div>
             ) : null}
           </div>

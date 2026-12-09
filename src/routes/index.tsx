@@ -982,6 +982,7 @@ function ReelInsightsPage() {
   };
   const swapToSingleEditor = () => {
     rememberEditor("single");
+    setAccess("checking");
     setIsPageEditor(false);
   };
 
