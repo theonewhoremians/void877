@@ -23,7 +23,6 @@ import {
   Play,
   Share,
   Store,
-  TriangleAlert,
   Trash2,
   TrendingUp,
   X,
@@ -674,6 +673,23 @@ function PageCard({ children, className = "" }: { children: React.ReactNode; cla
   return <section className={`rounded-2xl bg-[#10171b] px-4 py-4 ${className}`}>{children}</section>;
 }
 
+function AccountStatusIcon() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className="h-[18px] w-[18px] shrink-0">
+      <defs>
+        <radialGradient id="account-status-orange" cx="43%" cy="40%" r="70%">
+          <stop offset="0%" stopColor="#ffad12" />
+          <stop offset="58%" stopColor="#ff9000" />
+          <stop offset="100%" stopColor="#ff7900" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill="url(#account-status-orange)" />
+      <path d="M32 17.5c-2.6 0-4.7 2.1-4.6 4.7l1.3 15.7c.1 1.9 1.5 3.3 3.3 3.3s3.2-1.4 3.3-3.3l1.3-15.7c.1-2.6-2-4.7-4.6-4.7Z" fill="#241404" />
+      <circle cx="32" cy="48.5" r="3.8" fill="#241404" />
+    </svg>
+  );
+}
+
 export function PageEditor({ onExit }: { onExit: () => void }) {
   const [page, setPage] = useState<PageTab>("Home");
   const [values, setValues] = useState<PageValues>(initialPageValues);
@@ -814,7 +830,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <ChevronRight className="h-5 w-5 text-white/75" />
         </div>
         <div className="grid grid-cols-3 gap-2.5">
-          <ToolTile title="Account Status" icon={<TriangleAlert className="h-[17px] w-[17px] text-orange-400" fill="currentColor" />} />
+          <ToolTile title="Account Status" icon={<AccountStatusIcon />} />
           <ToolTile title="Ad tools" icon={<TrendingUp className="h-[17px] w-[17px]" />} />
           <ToolTile title="Monetisation" icon={<CircleDollarSign className="h-[17px] w-[17px]" />} />
           <ToolTile title="Monthly recap" icon={<History className="h-[17px] w-[17px]" />} />
