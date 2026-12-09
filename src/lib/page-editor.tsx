@@ -20,17 +20,54 @@ import {
   ExternalLink,
   History,
   Info,
+  Play,
   Share,
   Store,
   TriangleAlert,
+  Trash2,
   TrendingUp,
+  X,
 } from "lucide-react";
+import likeIcon from "@/assets/ig-icon/heart.png.png";
+import commentIcon from "@/assets/ig-icon/comment.png.png";
+import shareIcon from "@/assets/ig-icon/share.png.png";
 
 type PageTab = "Home" | "Performance" | "Content" | "Audience";
 type PageValues = Record<string, string>;
+type ContentSection = {
+  id: string;
+  thumbnail: string;
+  title: string;
+  age: string;
+  likes: string;
+  comments: string;
+  shares: string;
+  views: string;
+};
+type ContentSectionDraft = Omit<ContentSection, "id">;
+type ContentSectionField = keyof ContentSectionDraft;
 
 const PAGE_VALUES_KEY = "reel-insights-page-editor-data-v1";
+const CONTENT_SECTIONS_KEY = "reel-insights-page-editor-content-v1";
 const PRIMARY_PINK = "#eb22d4";
+
+const STARTER_CONTENT_SECTIONS: ContentSection[] = [
+  { id: "starter-1", thumbnail: "", title: "This is the kind of movie that will …", age: "6h", likes: "10", comments: "0", shares: "0", views: "1.3K" },
+  { id: "starter-2", thumbnail: "", title: "Hollywood needs more movies t…", age: "6h", likes: "25", comments: "0", shares: "0", views: "1.4K" },
+  { id: "starter-3", thumbnail: "", title: "Yeah, this is exactly the kind of h…", age: "6h", likes: "24", comments: "0", shares: "0", views: "1.5K" },
+  { id: "starter-4", thumbnail: "", title: "Some sequels just hit differently, …", age: "7h", likes: "18", comments: "0", shares: "0", views: "1.5K" },
+  { id: "starter-5", thumbnail: "", title: "The casting director for Violent …", age: "7h", likes: "16", comments: "0", shares: "0", views: "1.5K" },
+  { id: "starter-6", thumbnail: "", title: "This Christmas, expect the unex…", age: "3d", likes: "58", comments: "0", shares: "1", views: "5.9K" },
+  { id: "starter-7", thumbnail: "", title: "This isn't your ordinary Christma…", age: "3d", likes: "54", comments: "0", shares: "0", views: "5.5K" },
+  { id: "starter-8", thumbnail: "", title: "Behind every legendary charact…", age: "3d", likes: "", comments: "", shares: "", views: "5.5K" },
+];
+const EMPTY_CONTENT_SECTION: ContentSectionDraft = { thumbnail: "", title: "", age: "", likes: "0", comments: "0", shares: "0", views: "0" };
+
+function isContentSection(value: unknown): value is ContentSection {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  return ["id", "thumbnail", "title", "age", "likes", "comments", "shares", "views"].every((field) => typeof item[field] === "string");
+}
 
 const initialPageValues: PageValues = {
   dashboardTitle: "Your dashboard",
@@ -126,6 +163,111 @@ function EditValue({
     >
       {values[field] ?? ""}
     </span>
+  );
+}
+
+function ContentSectionRow({
+  item,
+  onChange,
+  onEdit,
+  onDelete,
+}: {
+  item: ContentSection;
+  onChange: (id: string, field: ContentSectionField, value: string) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const values = item as unknown as PageValues;
+  const edit = (field: ContentSectionField, className: string) => (
+    <EditValue values={values} field={field} onChange={(_, value) => onChange(item.id, field, value)} className={className} />
+  );
+  const stats = [
+    ["likes", likeIcon, "Likes"],
+    ["comments", commentIcon, "Comments"],
+    ["shares", shareIcon, "Shares"],
+  ] as const;
+
+  return (
+    <div className="flex items-center gap-3 border-b border-white/5 pb-4 last:border-0 last:pb-0">
+      <button type="button" onClick={onEdit} aria-label="Edit content thumbnail and details" className="relative h-[72px] w-[48px] shrink-0 overflow-hidden rounded-[8px] border border-white/10 bg-[#242a2f]">
+        {item.thumbnail ? <img src={item.thumbnail} alt="Content thumbnail" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#414147] to-[#14171b]"><Play className="h-5 w-5 fill-white text-white" /></span>}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-2">
+          {edit("title", "min-w-0 flex-1 truncate text-[13px] font-semibold")}
+          {edit("age", "shrink-0 text-[12px] text-white/55")}
+        </div>
+        <div className="mt-1.5 flex items-center gap-3 text-[11px] text-white/75">
+          {stats.map(([field, icon, label]) => (
+            <span key={field} className="flex items-center gap-1">
+              <img src={icon} alt={label} className="h-[15px] w-[15px] object-contain" />
+              {edit(field, "min-w-[8px]")}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="shrink-0 text-right">
+        {edit("views", "block text-[15px] font-semibold")}
+        <div className="text-[12px] text-white/65">Views</div>
+      </div>
+      <button type="button" onClick={onDelete} aria-label={`Delete ${item.title || "content"} section`} className="flex h-7 w-6 shrink-0 items-center justify-center text-white/45 hover:text-white">
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function ContentSectionDialog({
+  draft,
+  onChange,
+  onClose,
+  onSubmit,
+  editing,
+}: {
+  draft: ContentSectionDraft;
+  onChange: (field: ContentSectionField, value: string) => void;
+  onClose: () => void;
+  onSubmit: (event: FormEvent) => void;
+  editing: boolean;
+}) {
+  const fields: Array<[ContentSectionField, string]> = [
+    ["thumbnail", "Thumbnail image URL"],
+    ["title", "Content title"],
+    ["age", "Posted"],
+    ["likes", "Likes"],
+    ["comments", "Comments"],
+    ["shares", "Shares"],
+    ["views", "Views"],
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <form role="dialog" aria-modal="true" aria-labelledby="content-section-dialog-title" onSubmit={onSubmit} className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-2xl border border-white/10 bg-[#171b20] p-5 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 id="content-section-dialog-title" className="text-lg font-semibold">{editing ? "Edit content section" : "Add content section"}</h2>
+          <button type="button" onClick={onClose} aria-label="Close dialog" className="flex h-8 w-8 items-center justify-center rounded-full text-white/70 hover:bg-white/10"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="space-y-3">
+          {fields.map(([field, label]) => (
+            <label key={field} className="block text-[12px] text-white/70">
+              {label}
+              <input
+                type={field === "thumbnail" ? "url" : "text"}
+                required={field === "title"}
+                value={draft[field]}
+                onChange={(event) => onChange(field, event.target.value)}
+                placeholder={field === "thumbnail" ? "https://example.com/thumbnail.jpg" : ""}
+                className="mt-1.5 w-full rounded-lg border border-white/15 bg-black/70 px-3 py-2.5 text-sm text-white outline-none focus:border-[#eb22d4]"
+              />
+            </label>
+          ))}
+        </div>
+        <div className="mt-5 flex gap-3">
+          <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-white/15 px-3 py-2.5 text-sm font-semibold text-white/80">Cancel</button>
+          <button type="submit" className="flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY_PINK }}>{editing ? "Save section" : "Add section"}</button>
+        </div>
+      </form>
+    </div>
   );
 }
 
@@ -266,6 +408,8 @@ function EditableLineGraph({
   guides = [],
   className,
   strokeWidth = 2.6,
+  showPoints = false,
+  onEdit,
 }: {
   values: PageValues;
   field: string;
@@ -278,6 +422,8 @@ function EditableLineGraph({
   guides?: number[];
   className: string;
   strokeWidth?: number;
+  showPoints?: boolean;
+  onEdit?: () => void;
 }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -332,6 +478,7 @@ function EditableLineGraph({
               className="cursor-ns-resize outline-none focus-visible:stroke-white"
               onPointerDown={(event) => {
                 event.preventDefault();
+                onEdit?.();
                 event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
                 setDragging(index);
                 setPointAt(index, event.clientY);
@@ -339,12 +486,13 @@ function EditableLineGraph({
               onKeyDown={(event) => {
                 if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
                 event.preventDefault();
+                onEdit?.();
                 const next = points.slice();
                 next[index] = Math.max(0, Math.min(100, point + (event.key === "ArrowDown" ? 1 : -1)));
                 onChange(field, JSON.stringify(next));
               }}
             />
-            <circle cx={cx} cy={cy} r={width <= 160 ? 2.5 : 3} fill="#0b1013" stroke={PRIMARY_PINK} strokeWidth="2" pointerEvents="none" />
+            {showPoints ? <circle cx={cx} cy={cy} r={width <= 160 ? 2.5 : 3} fill="#0b1013" stroke={PRIMARY_PINK} strokeWidth="2" pointerEvents="none" /> : null}
           </g>
         );
       })}
@@ -411,7 +559,7 @@ function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
   );
 }
 
-function TrendChart({ values, onChange, audience = false }: { values: PageValues; onChange: (field: string, value: string) => void; audience?: boolean }) {
+function TrendChart({ values, onChange, audience = false, showPoints, onEdit }: { values: PageValues; onChange: (field: string, value: string) => void; audience?: boolean; showPoints: boolean; onEdit: () => void }) {
   const topLabel = audience ? "17.8K" : "38.9K";
   const midLabel = audience ? "17K" : "19.4K";
   return (
@@ -429,6 +577,8 @@ function TrendChart({ values, onChange, audience = false }: { values: PageValues
         bottom={audience ? 140 : 130}
         guides={audience ? [10, 130] : [10, 70, 130]}
         className="h-[138px] w-full overflow-visible"
+        showPoints={showPoints}
+        onEdit={onEdit}
       />
       <div className="absolute bottom-0 left-9 right-0 flex justify-between text-[10px] text-white/55">
         <span>7 Nov</span><span>22 Nov</span><span>6 Dec</span>
@@ -490,6 +640,12 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   const [locationType, setLocationType] = useState<"Countries" | "Cities">("Countries");
   const [activeDay, setActiveDay] = useState("Su");
   const [infoOpen, setInfoOpen] = useState(false);
+  const [contentSections, setContentSections] = useState<ContentSection[]>(STARTER_CONTENT_SECTIONS);
+  const [isContentDialogOpen, setIsContentDialogOpen] = useState(false);
+  const [editingContentId, setEditingContentId] = useState<string | null>(null);
+  const [contentDraft, setContentDraft] = useState<ContentSectionDraft>(EMPTY_CONTENT_SECTION);
+  const [graphPointsVisible, setGraphPointsVisible] = useState(false);
+  const contentHoldTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     try {
@@ -498,19 +654,83 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
     } catch {}
   }, []);
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CONTENT_SECTIONS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (Array.isArray(parsed)) setContentSections(parsed.filter(isContentSection));
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => () => {
+    if (contentHoldTimerRef.current !== null) window.clearTimeout(contentHoldTimerRef.current);
+  }, []);
+
   const update = (field: string, value: string) => {
     const next = { ...values, [field]: value };
     setValues(next);
     try { localStorage.setItem(PAGE_VALUES_KEY, JSON.stringify(next)); } catch {}
   };
+  const updateContentSection = (id: string, field: ContentSectionField, value: string) => {
+    setContentSections((sections) => sections.map((section) => section.id === id ? { ...section, [field]: value } : section));
+  };
+  const openNewContentSection = () => {
+    setEditingContentId(null);
+    setContentDraft({ ...EMPTY_CONTENT_SECTION });
+    setIsContentDialogOpen(true);
+  };
+  const openEditContentSection = (section: ContentSection) => {
+    setEditingContentId(section.id);
+    setContentDraft({
+      thumbnail: section.thumbnail,
+      title: section.title,
+      age: section.age,
+      likes: section.likes,
+      comments: section.comments,
+      shares: section.shares,
+      views: section.views,
+    });
+    setIsContentDialogOpen(true);
+  };
+  const closeContentDialog = () => {
+    setIsContentDialogOpen(false);
+    setEditingContentId(null);
+  };
+  const submitContentSection = (event: FormEvent) => {
+    event.preventDefault();
+    const section = { ...contentDraft, id: editingContentId ?? crypto.randomUUID() };
+    setContentSections((sections) => editingContentId
+      ? sections.map((item) => item.id === editingContentId ? section : item)
+      : [section, ...sections]);
+    closeContentDialog();
+  };
+  const deleteContentSection = (id: string) => {
+    setContentSections((sections) => sections.filter((section) => section.id !== id));
+    if (editingContentId === id) closeContentDialog();
+  };
+  const cancelContentHold = () => {
+    if (contentHoldTimerRef.current !== null) window.clearTimeout(contentHoldTimerRef.current);
+    contentHoldTimerRef.current = null;
+  };
+  const startContentHold = () => {
+    cancelContentHold();
+    contentHoldTimerRef.current = window.setTimeout(() => {
+      contentHoldTimerRef.current = null;
+      openNewContentSection();
+    }, 1500);
+  };
+  const saveDashboard = () => {
+    try {
+      localStorage.setItem(PAGE_VALUES_KEY, JSON.stringify(values));
+      localStorage.setItem(CONTENT_SECTIONS_KEY, JSON.stringify(contentSections));
+    } catch {}
+    setGraphPointsVisible(false);
+  };
   const edit = (field: string, className = "") => <EditValue values={values} field={field} onChange={update} className={className} />;
   const tabs: PageTab[] = ["Home", "Performance", "Content", "Audience"];
   const changePeriod = (value: string) => update("period", value);
-
-  const share = () => {
-    if (navigator.share) void navigator.share({ title: values.dashboardTitle, url: window.location.href }).catch(() => {});
-    else if (navigator.clipboard) void navigator.clipboard.writeText(window.location.href).catch(() => {});
-  };
 
   const renderHome = () => (
     <div className="space-y-3">
@@ -535,6 +755,8 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
               bottom={54}
               strokeWidth={2.2}
               className="mt-auto h-[60px] w-full"
+              showPoints={graphPointsVisible}
+              onEdit={() => setGraphPointsVisible(true)}
             />
             <div className="mt-1 flex justify-between text-[9px] text-white/55"><span>7 Nov</span><span>6 Dec</span></div>
           </div>
@@ -574,7 +796,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Unfollows" value="unfollows" selected={selectedMetric === "unfollows"} onClick={() => setSelectedMetric("unfollows")} onChange={update} />
           <MetricCard values={values} label="Non-follower views" value="nonFollowerViews" change="nonFollowerViewsChange" selected={selectedMetric === "nonFollowerViews"} onClick={() => setSelectedMetric("nonFollowerViews")} onChange={update} />
         </MetricStrip>
-        <TrendChart values={values} onChange={update} />
+        <TrendChart values={values} onChange={update} showPoints={graphPointsVisible} onEdit={() => setGraphPointsVisible(true)} />
         <p className="mt-4 text-[11px] text-white/55">Graph only shows data from Instagram.</p>
       </PageCard>
 
@@ -619,7 +841,18 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   const renderContent = () => (
     <PageCard className="min-h-[calc(100dvh-170px)]">
       <div className="flex items-center justify-between">
-        <button type="button" className="flex items-center gap-1 text-[15px] font-semibold">All content<ChevronDown className="h-4 w-4" /></button>
+        <button
+          type="button"
+          aria-label="All content. Hold for 1.5 seconds to add a content section."
+          onPointerDown={startContentHold}
+          onPointerUp={cancelContentHold}
+          onPointerLeave={cancelContentHold}
+          onPointerCancel={cancelContentHold}
+          onContextMenu={(event) => event.preventDefault()}
+          className="flex select-none items-center gap-1 text-[15px] font-semibold touch-none"
+        >
+          All content<ChevronDown className="h-4 w-4" />
+        </button>
         <DatePicker value={values.period} onChange={changePeriod} />
       </div>
       <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -627,16 +860,17 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <button key={item} type="button" onClick={() => setContentSort(item)} className={`h-10 shrink-0 rounded-full border px-4 text-[12px] ${contentSort === item ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>{item}</button>
         ))}
       </div>
-      <div className="mt-5 space-y-[26px]">
-        {Array.from({ length: 8 }, (_, index) => (
-          <div key={index} className="flex items-center gap-3">
-            <div className="h-[44px] w-[44px] shrink-0 rounded-sm bg-[#252a2f]" />
-            <div className="space-y-2">
-              <div className="h-3 w-[212px] max-w-[58vw] rounded-full bg-[#252a2f]" />
-              <div className="h-3 w-[122px] max-w-[35vw] rounded-full bg-[#252a2f]" />
-            </div>
-          </div>
+      <div className="mt-5 space-y-4">
+        {contentSections.map((section) => (
+          <ContentSectionRow
+            key={section.id}
+            item={section}
+            onChange={updateContentSection}
+            onEdit={() => openEditContentSection(section)}
+            onDelete={() => deleteContentSection(section.id)}
+          />
         ))}
+        {contentSections.length === 0 ? <p className="py-8 text-center text-sm text-white/50">Hold “All content” for 1.5 seconds to add a section.</p> : null}
       </div>
     </PageCard>
   );
@@ -654,7 +888,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Follows" value="audienceFollows" selected={selectedMetric === "audienceFollows"} onClick={() => setSelectedMetric("audienceFollows")} onChange={update} />
           <MetricCard values={values} label="Unfollows" value="audienceUnfollows" selected={selectedMetric === "audienceUnfollows"} onClick={() => setSelectedMetric("audienceUnfollows")} onChange={update} />
         </MetricStrip>
-        <TrendChart values={values} onChange={update} audience />
+        <TrendChart values={values} onChange={update} audience showPoints={graphPointsVisible} onEdit={() => setGraphPointsVisible(true)} />
       </PageCard>
 
       <PageCard>
@@ -726,7 +960,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <div className="flex h-[52px] items-center gap-4 px-4">
             <button type="button" onClick={onExit} aria-label="Return to Single editor" className="-ml-1 flex h-9 w-9 items-center justify-center text-white"><ArrowLeft className="h-6 w-6" strokeWidth={2.2} /></button>
             <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.02em]">{edit("dashboardTitle")}</div>
-            <button type="button" onClick={share} aria-label="Share dashboard" className="flex h-9 w-8 items-center justify-center"><Share className="h-[22px] w-[22px]" strokeWidth={2} /></button>
+            <button type="button" onClick={saveDashboard} aria-label="Save dashboard" title="Save changes" className="flex h-9 w-8 items-center justify-center"><Share className="h-[22px] w-[22px]" strokeWidth={2} /></button>
             <div className="relative">
               <button type="button" onClick={() => setInfoOpen((open) => !open)} aria-label="Dashboard information" className="flex h-9 w-8 items-center justify-center"><Info className="h-[22px] w-[22px]" strokeWidth={2} /></button>
               {infoOpen ? <div className="absolute right-0 top-10 z-50 w-52 rounded-xl bg-[#242a2f] p-3 text-xs leading-5 shadow-xl">Your dashboard summarizes performance and audience activity.</div> : null}
@@ -748,6 +982,16 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           {page === "Content" ? renderContent() : null}
           {page === "Audience" ? renderAudience() : null}
         </main>
+
+        {isContentDialogOpen ? (
+          <ContentSectionDialog
+            draft={contentDraft}
+            onChange={(field, value) => setContentDraft((current) => ({ ...current, [field]: value }))}
+            onClose={closeContentDialog}
+            onSubmit={submitContentSection}
+            editing={editingContentId !== null}
+          />
+        ) : null}
 
       </div>
     </div>
