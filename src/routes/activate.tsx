@@ -51,8 +51,8 @@ function ActivatePage() {
               <p className="mt-3 text-zinc-400">Checking your license…</p>
             ) : (
               <form className="mt-6 space-y-4" onSubmit={submitSingle}>
-                <label className="block text-sm text-zinc-300">
-                  Single editor access code
+                <label className="block">
+                  <span className="sr-only">Single editor access code</span>
                   <input
                     value={code}
                     onChange={(event) => setCode(event.target.value.toUpperCase())}
@@ -61,7 +61,7 @@ function ActivatePage() {
                     maxLength={14}
                     autoComplete="off"
                     autoFocus
-                    className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
+                    className="w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
                     style={{ caretColor: PRIMARY_PINK }}
                   />
                 </label>

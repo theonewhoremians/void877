@@ -561,7 +561,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   );
 
   const renderPerformance = () => (
-    <div className="space-y-3">
+    <div className="flex flex-col">
       <PageCard className="overflow-hidden pb-5">
         <div className="flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">All content</h2>
@@ -578,13 +578,15 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         <p className="mt-4 text-[11px] text-white/55">Graph only shows data from Instagram.</p>
       </PageCard>
 
+      <div aria-hidden="true" className="my-2 h-[2px] w-full rounded-full bg-[#2b3036]" />
+
       <PageCard>
         <SectionTitle>Views by content type</SectionTitle>
         <Legend items={[["Followers", PRIMARY_PINK], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
         <ContentTypeRows values={values} onChange={update} />
       </PageCard>
 
-      <PageCard>
+      <PageCard className="mt-3">
         <SectionTitle>Interactions by content type</SectionTitle>
         <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {["All", "Likes", "Comments", "Reposts", "Shares", "Saves"].map((item) => (
@@ -595,7 +597,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         <ContentTypeRows values={values} onChange={update} interactions />
       </PageCard>
 
-      <PageCard>
+      <PageCard className="mt-3">
         <SectionTitle>Profile activity</SectionTitle>
         <div className="mt-4 space-y-3">
           {[
