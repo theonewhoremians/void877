@@ -182,6 +182,28 @@ function EditValue({
   );
 }
 
+function EditPercentage({ values, field, label, onChange }: {
+  values: PageValues;
+  field: string;
+  label: string;
+  onChange: (field: string, value: string) => void;
+}) {
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={`${label} percentage`}
+      value={values[field] ?? ""}
+      onChange={(event) => onChange(field, event.target.value)}
+      onBlur={(event) => {
+        const value = event.currentTarget.value.trim();
+        if (value && !value.endsWith("%")) onChange(field, `${value}%`);
+      }}
+      className="w-[58px] rounded-sm bg-transparent text-right text-[12px] font-medium text-white/95 outline-none hover:bg-white/5 focus:bg-white/10 focus:ring-1 focus:ring-[#eb22d4]/70"
+    />
+  );
+}
+
 function ContentSectionRow({
   item,
   onChange,
@@ -330,7 +352,7 @@ function PercentRow({
     <div className="mb-4 last:mb-0">
       <div className="mb-2 flex items-center justify-between text-[12px]">
         <EditValue values={values} field={field} onChange={onChange} className="text-white/95" />
-        <EditValue values={values} field={valueField} onChange={onChange} className="font-medium text-white/95" />
+        <EditPercentage values={values} field={valueField} label={values[field] ?? field} onChange={onChange} />
       </div>
       <div className="h-[9px] overflow-hidden rounded-full bg-[#293035]">
         <div className={`relative flex h-full${hasSecondSegment ? "" : " rounded-full"}`} style={{ width: `${total}%` }}>
