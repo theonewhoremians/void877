@@ -50,6 +50,7 @@ type ContentSectionField = keyof ContentSectionDraft;
 
 const PAGE_VALUES_KEY = "reel-insights-page-editor-data-v1";
 const CONTENT_SECTIONS_KEY = "reel-insights-page-editor-content-v1";
+const PAGE_EDITOR_TOP_GAP_KEY = "reel-insights-page-editor-top-gap-v1";
 const PRIMARY_PINK = "#eb22d4";
 const INTERACTION_ICONS: Record<string, string> = {
   Likes: likeIcon,
@@ -755,6 +756,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   const [locationType, setLocationType] = useState<"Countries" | "Cities">("Countries");
   const [activeDay, setActiveDay] = useState("Su");
   const [infoOpen, setInfoOpen] = useState(false);
+  const [topGap, setTopGap] = useState(false);
   const [contentSections, setContentSections] = useState<ContentSection[]>(STARTER_CONTENT_SECTIONS);
   const [isContentDialogOpen, setIsContentDialogOpen] = useState(false);
   const [editingContentId, setEditingContentId] = useState<string | null>(null);
@@ -767,6 +769,10 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
       const saved = localStorage.getItem(PAGE_VALUES_KEY);
       if (saved) setValues({ ...initialPageValues, ...JSON.parse(saved) as PageValues });
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    try { setTopGap(localStorage.getItem(PAGE_EDITOR_TOP_GAP_KEY) === "on"); } catch {}
   }, []);
 
   useEffect(() => {
@@ -862,6 +868,11 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
     } catch {}
     setGraphPointsVisible(false);
   };
+  const toggleTopGap = () => setTopGap((current) => {
+    const next = !current;
+    try { localStorage.setItem(PAGE_EDITOR_TOP_GAP_KEY, next ? "on" : "off"); } catch {}
+    return next;
+  });
   const edit = (field: string, className = "") => <EditValue values={values} field={field} onChange={update} className={className} />;
   const tabs: PageTab[] = ["Home", "Performance", "Content", "Audience"];
   const changePeriod = (value: string) => update("period", value);
@@ -947,7 +958,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {["All", "Likes", "Comments", "Reposts", "Shares", "Saves"].map((item) => (
             <button key={item} type="button" onClick={() => setInteractionFilter(item)} className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] ${interactionFilter === item ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>
-              {INTERACTION_ICONS[item] ? <img src={INTERACTION_ICONS[item]} alt="" aria-hidden="true" className="h-[15px] w-[15px] object-contain" /> : null}
+              {INTERACTION_ICONS[item] ? <img src={INTERACTION_ICONS[item]} alt="" aria-hidden="true" className="h-[18px] w-[18px] object-contain" /> : null}
               {item}
             </button>
           ))}
@@ -1093,14 +1104,24 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   return (
     <div className="min-h-[100dvh] bg-[#0b1013] text-white" style={{ fontFamily: "Roboto, system-ui, sans-serif" }}>
       <div className="mx-auto min-h-[100dvh] max-w-[430px] bg-[#0b1013]">
-        <header className="sticky top-0 z-40 bg-[#0b1013]">
+        <header className="sticky top-0 z-40 bg-[#0b1013]" style={{ paddingTop: topGap ? "calc(env(safe-area-inset-top, 0px) + 1.26rem)" : undefined }}>
           <div className="flex h-[52px] items-center gap-4 px-4">
             <button type="button" onClick={onExit} aria-label="Return to Single editor" className="-ml-1 flex h-9 w-9 items-center justify-center text-white"><ArrowLeft className="h-6 w-6" strokeWidth={2.2} /></button>
             <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.02em]">{edit("dashboardTitle")}</div>
             <button type="button" onClick={saveDashboard} aria-label="Save dashboard" title="Save changes" className="flex h-9 w-8 items-center justify-center"><Share className="h-[22px] w-[22px]" strokeWidth={2} /></button>
             <div className="relative">
-              <button type="button" onClick={() => setInfoOpen((open) => !open)} aria-label="Dashboard information" className="flex h-9 w-8 items-center justify-center"><Info className="h-[22px] w-[22px]" strokeWidth={2} /></button>
-              {infoOpen ? <div className="absolute right-0 top-10 z-50 w-52 rounded-xl bg-[#242a2f] p-3 text-xs leading-5 shadow-xl">Your dashboard summarizes performance and audience activity.</div> : null}
+              <button type="button" onClick={() => setInfoOpen((open) => !open)} aria-label="Dashboard information and options" aria-expanded={infoOpen} className="flex h-9 w-8 items-center justify-center"><Info className="h-[22px] w-[22px]" strokeWidth={2} /></button>
+              {infoOpen ? (
+                <div className="absolute right-0 top-10 z-50 w-52 rounded-xl border border-white/10 bg-[#242a2f] p-2 shadow-xl">
+                  <button type="button" role="switch" aria-checked={topGap} onClick={toggleTopGap} className="flex min-h-10 w-full items-center justify-between rounded-lg px-2 text-left text-sm text-white hover:bg-white/10">
+                    <span>Top gap</span>
+                    <span className={`relative h-5 w-9 rounded-full transition-colors ${topGap ? "bg-[#eb22d4]" : "bg-white/20"}`}>
+                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${topGap ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+                    </span>
+                  </button>
+                  <p className="border-t border-white/10 px-2 pt-2 text-[11px] leading-4 text-white/65">Your dashboard summarizes performance and audience activity.</p>
+                </div>
+              ) : null}
             </div>
           </div>
           <nav className="grid h-[54px] grid-cols-4 border-b border-white/10 px-2">
