@@ -48,6 +48,8 @@ const initialPageValues: PageValues = {
   follows: "+359",
   followsChange: "-31.0% vs 6 Nov",
   unfollows: "-1,059",
+  nonFollowerViews: "416,815",
+  nonFollowerViewsChange: "-60.9% vs 6 Nov",
   reelsViews: "491K",
   postsViews: "0",
   storiesViews: "0",
@@ -459,7 +461,15 @@ function ContentTypeRows({ values, onChange, interactions = false }: { values: P
             <EditValue values={values} field={field} onChange={onChange} className="font-semibold" />
           </div>
           <div className="h-[9px] rounded-full bg-[#293035]">
-            {label === "Reels" ? <div className="flex h-full w-[100%] overflow-hidden rounded-full"><span className="w-[14%] bg-[#eb22d4]" /><span className="flex-1 bg-[#e17bdd]" /></div> : null}
+            {label === "Reels" ? (
+              <div className="flex h-full w-full overflow-hidden rounded-full">
+                <span className="h-full" style={{ flex: 14, background: PRIMARY_PINK }} />
+                <span className="h-full w-[2px] shrink-0 bg-[#0b1013]" />
+                <span className="h-full min-w-0" style={{ flex: 85, background: "#e17bdd" }} />
+                <span className="h-full w-[2px] shrink-0 bg-[#0b1013]" />
+                <span className="h-full min-w-[2px]" style={{ flex: 1, background: "#371936" }} />
+              </div>
+            ) : null}
           </div>
         </div>
       ))}
@@ -562,6 +572,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Viewers" value="viewers" change="viewersChange" selected={selectedMetric === "viewers"} onClick={() => setSelectedMetric("viewers")} onChange={update} />
           <MetricCard values={values} label="Follows" value="follows" change="followsChange" selected={selectedMetric === "follows"} onClick={() => setSelectedMetric("follows")} onChange={update} />
           <MetricCard values={values} label="Unfollows" value="unfollows" selected={selectedMetric === "unfollows"} onClick={() => setSelectedMetric("unfollows")} onChange={update} />
+          <MetricCard values={values} label="Non-follower views" value="nonFollowerViews" change="nonFollowerViewsChange" selected={selectedMetric === "nonFollowerViews"} onClick={() => setSelectedMetric("nonFollowerViews")} onChange={update} />
         </MetricStrip>
         <TrendChart values={values} onChange={update} />
         <p className="mt-4 text-[11px] text-white/55">Graph only shows data from Instagram.</p>
