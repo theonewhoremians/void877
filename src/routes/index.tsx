@@ -39,7 +39,6 @@ const ORIGINAL_IMPORTED_THUMB_KEY = "reel-insights-original-imported-thumb-url";
 const THUMBNAIL_ASPECT_RATIO_KEY = "reel-insights-thumbnail-aspect-ratio-v1";
 const AGE_EDITED_KEYS_KEY = "reel-insights-age-edited-keys-v1";
 const LAYOUTS_KEY = "reel-insights-layouts-v1";
-const PAGE_EDITOR_MODE_KEY = "reel-insights-editor-mode-v1";
 const LICENSE_REVALIDATE_MS = 60_000;
 const GRAPH_POINT_COUNT = 32;
 const WATCH_GRAPH_POINT_COUNT = 40;
@@ -804,7 +803,6 @@ function ReelInsightsPage() {
     useState<ThumbnailAspectRatio>("square");
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isPageEditor, setIsPageEditor] = useState(false);
-  const [editorModeLoaded, setEditorModeLoaded] = useState(false);
   const [isTrendLoading, setIsTrendLoading] = useState(false);
   const [topGap, setTopGap] = useState(false);
   const [isLayoutsOpen, setIsLayoutsOpen] = useState(false);
@@ -845,11 +843,6 @@ function ReelInsightsPage() {
   }, []);
 
   useEffect(() => {
-    try { setIsPageEditor(localStorage.getItem(PAGE_EDITOR_MODE_KEY) === "page"); } catch {}
-    setEditorModeLoaded(true);
-  }, []);
-
-  useEffect(() => {
     try {
       setSavedLayouts(JSON.parse(localStorage.getItem(LAYOUTS_KEY) ?? "[]") as SavedLayout[]);
     } catch {}
@@ -881,7 +874,7 @@ function ReelInsightsPage() {
   }, []);
 
   useEffect(() => {
-    if (!editorModeLoaded || isPageEditor) return;
+    if (isPageEditor) return;
     let active = true;
 
     // Keep local development testable without weakening production licensing.
@@ -951,7 +944,7 @@ function ReelInsightsPage() {
       window.removeEventListener("online", handleWindowFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [navigate, editorModeLoaded, isPageEditor]);
+  }, [navigate, isPageEditor]);
 
   useEffect(() => {
     try {
@@ -977,14 +970,11 @@ function ReelInsightsPage() {
     flushPendingSave();
     setIsMoreMenuOpen(false);
     setIsPageEditor(true);
-    try { localStorage.setItem(PAGE_EDITOR_MODE_KEY, "page"); } catch {}
   };
   const swapToSingleEditor = () => {
     setIsPageEditor(false);
-    try { localStorage.setItem(PAGE_EDITOR_MODE_KEY, "single"); } catch {}
   };
 
-  if (!editorModeLoaded) return <AccessGate />;
   if (isPageEditor) return <PageEditorAccess onExit={swapToSingleEditor} />;
   if (access !== "allowed") return <AccessGate />;
 

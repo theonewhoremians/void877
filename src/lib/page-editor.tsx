@@ -547,15 +547,22 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   );
 }
 
-export function PageEditorAccess({ onExit }: { onExit: () => void }) {
-  const [access, setAccess] = useState<"checking" | "required" | "allowed">("checking");
+export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () => void; openOnMount?: boolean }) {
+  const [access, setAccess] = useState<"checking" | "required" | "allowed">(openOnMount ? "checking" : "required");
+  const [shouldCheckSession, setShouldCheckSession] = useState(openOnMount);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hasSavedSession, setHasSavedSession] = useState(false);
 
   useEffect(() => {
     let active = true;
     let inFlight = false;
+
+    if (!shouldCheckSession) {
+      setHasSavedSession(Boolean(loadSession("page")));
+      return () => { active = false; };
+    }
 
     if (import.meta.env.DEV) {
       setAccess("allowed");
@@ -565,7 +572,10 @@ export function PageEditorAccess({ onExit }: { onExit: () => void }) {
     const check = async (initial = false) => {
       const session = loadSession("page");
       if (!session) {
-        if (active) setAccess("required");
+        if (active) {
+          setHasSavedSession(false);
+          setAccess("required");
+        }
         return;
       }
       if (initial && active) setAccess("checking");
@@ -576,11 +586,15 @@ export function PageEditorAccess({ onExit }: { onExit: () => void }) {
         if (status.token && status.expiresAt) {
           saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license }, "page");
         }
-        if (active) setAccess("allowed");
+        if (active) {
+          setHasSavedSession(true);
+          setAccess("allowed");
+        }
       } catch (error) {
         if (isLicenseDenied(error)) {
           clearSession("page");
           if (active) {
+            setHasSavedSession(false);
             setMessage("This Page editor key has expired or been disabled. Enter a valid Page editor key to continue.");
             setAccess("required");
           }
@@ -607,7 +621,37 @@ export function PageEditorAccess({ onExit }: { onExit: () => void }) {
       window.removeEventListener("online", handleFocus);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, []);
+  }, [shouldCheckSession]);
+
+  async function continueWithSavedSession() {
+    if (busy) return;
+    const session = loadSession("page");
+    if (!session) {
+      setHasSavedSession(false);
+      setMessage("No saved Page editor session was found. Enter a Page editor key to continue.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("");
+    try {
+      const status = await getLicenseStatus(session.token, "page");
+      if (status.token && status.expiresAt) {
+        saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license }, "page");
+      }
+      setHasSavedSession(true);
+      setShouldCheckSession(true);
+      setAccess("allowed");
+    } catch (error) {
+      if (isLicenseDenied(error)) {
+        clearSession("page");
+        setHasSavedSession(false);
+      }
+      setMessage(error instanceof Error ? error.message : "Could not check Page editor access.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -617,6 +661,8 @@ export function PageEditorAccess({ onExit }: { onExit: () => void }) {
     try {
       await activateLicense(code, createDeviceId(), import.meta.env.VITE_APP_VERSION ?? "web", "page");
       setCode("");
+      setHasSavedSession(true);
+      setShouldCheckSession(true);
       setAccess("allowed");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Page editor activation failed.");
@@ -627,48 +673,61 @@ export function PageEditorAccess({ onExit }: { onExit: () => void }) {
 
   if (access === "allowed") return <PageEditor onExit={onExit} />;
 
-  return (
+  const panel = (
+    <section className="min-w-0 rounded-2xl border border-white/10 bg-zinc-900 p-7 shadow-2xl">
+      <p className="text-xs font-semibold uppercase tracking-[.2em]" style={{ color: PRIMARY_PINK }}>EditFlow</p>
+      <p className="mt-3 text-xs font-semibold uppercase tracking-[.16em] text-zinc-400">Page editor</p>
+      <h1 className="mt-2 text-2xl font-semibold">Enter Access Code</h1>
+      {access === "checking" ? (
+        <p className="mt-3 text-zinc-400">Checking Page editor access…</p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-zinc-400">Enter a Page editor key to continue.</p>
+          {hasSavedSession && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void continueWithSavedSession()}
+              className="mt-5 w-full rounded-lg border border-[#eb22d4]/60 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy ? "Checking saved access…" : "Continue to Page editor"}
+            </button>
+          )}
+          <form className="mt-6 space-y-4" onSubmit={submit}>
+            <label className="block text-sm text-zinc-300">
+              Page editor access code
+              <input
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                placeholder="A8KD-4F9Q-LX7P"
+                required
+                maxLength={14}
+                autoComplete="off"
+                autoFocus
+                className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
+                style={{ caretColor: PRIMARY_PINK }}
+              />
+            </label>
+            {message && <p role="alert" className="text-sm text-red-400">{message}</p>}
+            <button disabled={busy} className="w-full rounded-lg px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: PRIMARY_PINK }}>
+              {busy ? "Checking key…" : "Open Page editor"}
+            </button>
+          </form>
+        </>
+      )}
+    </section>
+  );
+
+  return openOnMount ? (
     <main className="grid min-h-screen place-items-center bg-[#0c0f14] p-6 text-white">
-      <section className="w-full max-w-sm rounded-2xl border border-white/10 bg-zinc-900 p-7 shadow-2xl">
-        <p className="text-xs font-semibold uppercase tracking-[.2em]" style={{ color: PRIMARY_PINK }}>EditFlow</p>
-        <h1 className="mt-2 text-2xl font-semibold">Page editor access</h1>
-        {access === "checking" ? (
-          <p className="mt-3 text-zinc-400">Checking Page editor access…</p>
-        ) : (
-          <>
-            <p className="mt-2 text-sm text-zinc-400">Enter a Page editor key to continue.</p>
-            <form className="mt-6 space-y-4" onSubmit={submit}>
-              <label className="block text-sm text-zinc-300">
-                Page editor key
-                <input
-                  value={code}
-                  onChange={(event) => setCode(event.target.value.toUpperCase())}
-                  placeholder="A8KD-4F9Q-LX7P"
-                  required
-                  maxLength={14}
-                  autoComplete="off"
-                  autoFocus
-                  className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
-                  style={{ caretColor: PRIMARY_PINK }}
-                />
-              </label>
-              {message && <p role="alert" className="text-sm text-red-400">{message}</p>}
-              <button
-                disabled={busy}
-                className="w-full rounded-lg px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
-                style={{ backgroundColor: PRIMARY_PINK }}
-              >
-                {busy ? "Checking key…" : "Continue to Page editor"}
-              </button>
-            </form>
-          </>
-        )}
+      <div className="w-full max-w-sm">
+        {panel}
         <button type="button" onClick={onExit} className="mt-5 text-sm text-zinc-400 underline underline-offset-4">
           Back to Single editor
         </button>
-      </section>
+      </div>
     </main>
-  );
+  ) : panel;
 }
 
 function SmallMetric({ values, labelField, valueField, changeField, onChange }: {
