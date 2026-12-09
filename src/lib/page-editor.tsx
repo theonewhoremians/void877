@@ -14,10 +14,13 @@ import {
   ChevronDown,
   ChevronRight,
   CircleDollarSign,
+  CircleUserRound,
   Clock3,
+  ExternalLink,
   History,
   Info,
   Share,
+  Store,
   TriangleAlert,
   TrendingUp,
 } from "lucide-react";
@@ -52,6 +55,9 @@ const initialPageValues: PageValues = {
   postsInteractions: "0",
   storiesInteractions: "0",
   liveInteractions: "0",
+  profileVisits: "834",
+  bioLinkTaps: "5",
+  businessAddressTaps: "0",
   audienceFollowers: "17,100",
   audienceFollowersChange: "-4.0% vs 6 Nov",
   audienceNetFollowers: "-700",
@@ -74,7 +80,7 @@ const initialPageValues: PageValues = {
   country2: "Pakistan", country2Value: "15.2%",
   country3: "Bangladesh", country3Value: "5.9%",
   country4: "Kenya", country4Value: "1.8%",
-  country5: "United States", country5Value: "1.4%",
+  country5: "United States", country5Value: "1.8%",
   city1: "Delhi", city1Value: "3.9%",
   city2: "Karachi", city2Value: "3.2%",
   city3: "Lahore", city3Value: "2.2%",
@@ -557,7 +563,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Unfollows" value="unfollows" selected={selectedMetric === "unfollows"} onClick={() => setSelectedMetric("unfollows")} onChange={update} />
         </MetricStrip>
         <TrendChart values={values} onChange={update} />
-        <p className="mt-4 text-[11px] text-white/55">Drag a pink point to edit this graph.</p>
+        <p className="mt-4 text-[11px] text-white/55">Graph only shows data from Instagram.</p>
       </PageCard>
 
       <PageCard>
@@ -575,6 +581,23 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         </div>
         <Legend items={[["Followers", PRIMARY_PINK], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
         <ContentTypeRows values={values} onChange={update} interactions />
+      </PageCard>
+
+      <PageCard>
+        <SectionTitle>Profile activity</SectionTitle>
+        <div className="mt-4 space-y-3">
+          {[
+            { label: "Profile visits", field: "profileVisits", icon: <CircleUserRound className="h-5 w-5" /> },
+            { label: "Bio link taps", field: "bioLinkTaps", icon: <ExternalLink className="h-5 w-5" /> },
+            { label: "Business address taps", field: "businessAddressTaps", icon: <Store className="h-5 w-5" /> },
+          ].map(({ label, field, icon }) => (
+            <div key={field} className="flex items-center gap-3 py-1">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#242a2f] text-white/90">{icon}</span>
+              <span className="min-w-0 flex-1 text-[13px]">{label}</span>
+              <EditValue values={values} field={field} onChange={update} className="text-[15px] font-medium" />
+            </div>
+          ))}
+        </div>
       </PageCard>
     </div>
   );
@@ -618,7 +641,6 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Unfollows" value="audienceUnfollows" selected={selectedMetric === "audienceUnfollows"} onClick={() => setSelectedMetric("audienceUnfollows")} onChange={update} />
         </MetricStrip>
         <TrendChart values={values} onChange={update} audience />
-        <p className="mt-4 text-[11px] text-white/55">Drag a pink point to edit this graph.</p>
       </PageCard>
 
       <PageCard>
