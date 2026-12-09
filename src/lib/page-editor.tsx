@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   activateLicense,
   clearSession,
@@ -230,10 +230,179 @@ function DatePicker({
   );
 }
 
-function TrendChart({ audience = false }: { audience?: boolean }) {
-  const points = audience
-    ? "M0,18 L18,24 L38,35 L56,42 L76,54 L96,61 L116,72 L136,80 L156,84 L176,93 L196,98 L216,105 L236,111 L256,120 L278,130 L300,136"
-    : "M0,78 L18,86 L34,82 L50,78 L67,35 L83,62 L100,85 L116,92 L133,70 L150,83 L166,47 L182,77 L198,85 L214,88 L230,84 L246,87 L262,85 L278,83 L291,47 L304,81 L320,83";
+const HOME_VIEWS_GRAPH = [83, 76, 80, 65, 78, 87, 70, 72, 26, 80];
+const PERFORMANCE_GRAPH = [57, 63, 57, 21, 63, 68, 50, 61, 56, 63, 65, 64, 63, 61, 59, 61];
+const AUDIENCE_GRAPH = [6, 11, 19, 25, 34, 39, 48, 54, 57, 64, 68, 73, 78, 85, 92, 97];
+const ACTIVE_TIMES_GRAPH = [28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58];
+
+function savedGraphPoints(value: string | undefined, defaults: number[]) {
+  try {
+    const saved = JSON.parse(value ?? "null") as unknown;
+    if (Array.isArray(saved) && saved.length === defaults.length && saved.every(Number.isFinite)) {
+      return saved.map((point) => Math.max(0, Math.min(100, Number(point))));
+    }
+  } catch {}
+  return defaults;
+}
+
+function EditableLineGraph({
+  values,
+  field,
+  defaults,
+  onChange,
+  width = 320,
+  height = 150,
+  top = 10,
+  bottom = 130,
+  guides = [],
+  className,
+  strokeWidth = 2.6,
+}: {
+  values: PageValues;
+  field: string;
+  defaults: number[];
+  onChange: (field: string, value: string) => void;
+  width?: number;
+  height?: number;
+  top?: number;
+  bottom?: number;
+  guides?: number[];
+  className: string;
+  strokeWidth?: number;
+}) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const points = savedGraphPoints(values[field], defaults);
+  const yAt = (point: number) => top + ((bottom - top) * point) / 100;
+  const path = points.map((point, index) => `${index === 0 ? "M" : "L"}${((width - 1) * index) / (points.length - 1)},${yAt(point)}`).join(" ");
+
+  const setPointAt = (index: number, clientY: number) => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (!rect || !rect.height) return;
+    const viewY = ((clientY - rect.top) / rect.height) * height;
+    const next = points.slice();
+    next[index] = Math.round(Math.max(0, Math.min(100, ((viewY - top) / (bottom - top)) * 100)));
+    onChange(field, JSON.stringify(next));
+  };
+
+  return (
+    <svg
+      ref={svgRef}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      className={`${className} touch-none select-none`}
+      aria-label="Editable graph. Drag a pink point up or down to change it."
+      onPointerMove={(event) => { if (dragging !== null) setPointAt(dragging, event.clientY); }}
+      onPointerUp={(event) => {
+        if (svgRef.current?.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId);
+        setDragging(null);
+      }}
+      onPointerCancel={() => setDragging(null)}
+      onLostPointerCapture={() => setDragging(null)}
+    >
+      {guides.map((y) => <line key={y} x1="0" y1={y} x2={width} y2={y} stroke="rgba(255,255,255,.09)" />)}
+      <path d={path} fill="none" stroke={PRIMARY_PINK} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+      {points.map((point, index) => {
+        const cx = ((width - 1) * index) / (points.length - 1);
+        const cy = yAt(point);
+        return (
+          <g key={index}>
+            <circle
+              cx={cx}
+              cy={cy}
+              r={width <= 160 ? 6 : 8}
+              fill="transparent"
+              pointerEvents="all"
+              role="slider"
+              tabIndex={0}
+              aria-label={`Graph point ${index + 1}`}
+              aria-orientation="vertical"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={point}
+              className="cursor-ns-resize outline-none focus-visible:stroke-white"
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
+                setDragging(index);
+                setPointAt(index, event.clientY);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                event.preventDefault();
+                const next = points.slice();
+                next[index] = Math.max(0, Math.min(100, point + (event.key === "ArrowDown" ? 1 : -1)));
+                onChange(field, JSON.stringify(next));
+              }}
+            />
+            <circle cx={cx} cy={cy} r={width <= 160 ? 2.5 : 3} fill="#0b1013" stroke={PRIMARY_PINK} strokeWidth="2" pointerEvents="none" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
+  values: PageValues;
+  field: string;
+  defaults: number[];
+  onChange: (field: string, value: string) => void;
+  activeDay: string;
+}) {
+  const graphRef = useRef<HTMLDivElement | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const points = savedGraphPoints(values[field], defaults);
+  const setPointAt = (index: number, clientY: number) => {
+    const rect = graphRef.current?.getBoundingClientRect();
+    if (!rect || !rect.height) return;
+    const next = points.slice();
+    next[index] = Math.round(Math.max(0, Math.min(100, ((rect.bottom - clientY) / rect.height) * 100)));
+    onChange(field, JSON.stringify(next));
+  };
+
+  return (
+    <div ref={graphRef} className="mt-5 flex h-24 items-end justify-center gap-1.5 border-b touch-none" style={{ borderColor: PRIMARY_PINK }}>
+      {points.map((point, index) => (
+        <button
+          key={index}
+          type="button"
+          role="slider"
+          aria-label={`${activeDay} active time point ${index + 1}`}
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={point}
+          className="relative h-full w-9 shrink p-0 outline-none focus-visible:ring-2 focus-visible:ring-white"
+          style={{ touchAction: "none" }}
+          onPointerDown={(event) => {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            setDragging(index);
+            setPointAt(index, event.clientY);
+          }}
+          onPointerMove={(event) => { if (dragging === index) setPointAt(index, event.clientY); }}
+          onPointerUp={(event) => {
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+            setDragging(null);
+          }}
+          onPointerCancel={() => setDragging(null)}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            event.preventDefault();
+            const next = points.slice();
+            next[index] = Math.max(0, Math.min(100, point + (event.key === "ArrowUp" ? 5 : -5)));
+            onChange(field, JSON.stringify(next));
+          }}
+        >
+          <span className="absolute bottom-0 left-0 right-0 rounded-t-md bg-[#eb22d4]" style={{ height: `${point}%` }} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TrendChart({ values, onChange, audience = false }: { values: PageValues; onChange: (field: string, value: string) => void; audience?: boolean }) {
   const topLabel = audience ? "17.8K" : "38.9K";
   const midLabel = audience ? "17K" : "19.4K";
   return (
@@ -241,12 +410,17 @@ function TrendChart({ audience = false }: { audience?: boolean }) {
       <div className="absolute left-0 top-0 text-[11px] text-white/55">{topLabel}</div>
       {!audience ? <div className="absolute left-0 top-[45%] -translate-y-1/2 text-[11px] text-white/55">{midLabel}</div> : null}
       <div className="absolute bottom-[21px] left-0 text-[11px] text-white/55">{audience ? midLabel : "0"}</div>
-      <svg viewBox="0 0 320 150" preserveAspectRatio="none" className="h-[138px] w-full overflow-visible">
-        <line x1="0" y1="10" x2="320" y2="10" stroke="rgba(255,255,255,.09)" />
-        {!audience ? <line x1="0" y1="70" x2="320" y2="70" stroke="rgba(255,255,255,.08)" /> : null}
-        <line x1="0" y1="130" x2="320" y2="130" stroke="rgba(255,255,255,.09)" />
-        <path d={points} fill="none" stroke={PRIMARY_PINK} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <EditableLineGraph
+        values={values}
+        field={audience ? "audienceGraph" : "performanceGraph"}
+        defaults={audience ? AUDIENCE_GRAPH : PERFORMANCE_GRAPH}
+        onChange={onChange}
+        height={150}
+        top={10}
+        bottom={audience ? 140 : 130}
+        guides={audience ? [10, 130] : [10, 70, 130]}
+        className="h-[138px] w-full overflow-visible"
+      />
       <div className="absolute bottom-0 left-9 right-0 flex justify-between text-[10px] text-white/55">
         <span>7 Nov</span><span>22 Nov</span><span>6 Dec</span>
       </div>
@@ -333,9 +507,18 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
             <div className="text-[11px] text-white/65">{edit("viewsLabel")}</div>
             <div className="mt-0.5 text-[18px] font-semibold leading-6">{edit("views")}</div>
             <div className="mt-0.5 text-[11px] text-white/55">{edit("viewsChange")}</div>
-            <svg viewBox="0 0 150 62" preserveAspectRatio="none" className="mt-auto h-[60px] w-full">
-            <path d="M1 46 L9 40 L17 43 L25 27 L33 45 L43 40 L52 38 L60 14 L69 44 L78 36 L86 39 L94 48 L102 40 L112 42 L122 41 L132 44 L141 20 L149 45" fill="none" stroke={PRIMARY_PINK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <EditableLineGraph
+              values={values}
+              field="homeViewsGraph"
+              defaults={HOME_VIEWS_GRAPH}
+              onChange={update}
+              width={150}
+              height={62}
+              top={8}
+              bottom={54}
+              strokeWidth={2.2}
+              className="mt-auto h-[60px] w-full"
+            />
             <div className="mt-1 flex justify-between text-[9px] text-white/55"><span>7 Nov</span><span>6 Dec</span></div>
           </div>
           <SmallMetric values={values} labelField="followersLabel" valueField="followers" changeField="followersChange" onChange={update} />
@@ -373,8 +556,8 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Follows" value="follows" change="followsChange" selected={selectedMetric === "follows"} onClick={() => setSelectedMetric("follows")} onChange={update} />
           <MetricCard values={values} label="Unfollows" value="unfollows" selected={selectedMetric === "unfollows"} onClick={() => setSelectedMetric("unfollows")} onChange={update} />
         </MetricStrip>
-        <TrendChart />
-        <p className="mt-4 text-[11px] text-white/55">Graph only shows data from Instagram.</p>
+        <TrendChart values={values} onChange={update} />
+        <p className="mt-4 text-[11px] text-white/55">Drag a pink point to edit this graph.</p>
       </PageCard>
 
       <PageCard>
@@ -434,7 +617,8 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <MetricCard values={values} label="Follows" value="audienceFollows" selected={selectedMetric === "audienceFollows"} onClick={() => setSelectedMetric("audienceFollows")} onChange={update} />
           <MetricCard values={values} label="Unfollows" value="audienceUnfollows" selected={selectedMetric === "audienceUnfollows"} onClick={() => setSelectedMetric("audienceUnfollows")} onChange={update} />
         </MetricStrip>
-        <TrendChart audience />
+        <TrendChart values={values} onChange={update} audience />
+        <p className="mt-4 text-[11px] text-white/55">Drag a pink point to edit this graph.</p>
       </PageCard>
 
       <PageCard>
@@ -493,9 +677,8 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
             <button key={day} type="button" onClick={() => setActiveDay(day)} className={`h-9 rounded-full border text-[11px] ${activeDay === day ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>{day}</button>
           ))}
         </div>
-        <div className="mt-5 flex h-24 items-end justify-center gap-1.5 border-b" style={{ borderColor: PRIMARY_PINK }}>
-          {[28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58].map((height, index) => <div key={index} className="w-9 rounded-t-md" style={{ height: `${height}%`, backgroundColor: PRIMARY_PINK }} />)}
-        </div>
+        <EditableBarGraph values={values} field={`activeTimes-${activeDay}`} defaults={ACTIVE_TIMES_GRAPH} onChange={update} activeDay={activeDay} />
+        <p className="mt-2 text-[11px] text-white/55">Drag a bar up or down to edit it.</p>
       </PageCard>
     </div>
   );
