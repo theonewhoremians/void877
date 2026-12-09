@@ -30,7 +30,9 @@ import {
 } from "lucide-react";
 import likeIcon from "@/assets/ig-icon/heart.png.png";
 import commentIcon from "@/assets/ig-icon/comment.png.png";
+import repostIcon from "@/assets/ig-icon/repost.png.png";
 import shareIcon from "@/assets/ig-icon/share.png.png";
+import bookmarkIcon from "@/assets/ig-icon/bookmark.png.png";
 
 type PageTab = "Home" | "Performance" | "Content" | "Audience";
 type PageValues = Record<string, string>;
@@ -50,6 +52,13 @@ type ContentSectionField = keyof ContentSectionDraft;
 const PAGE_VALUES_KEY = "reel-insights-page-editor-data-v1";
 const CONTENT_SECTIONS_KEY = "reel-insights-page-editor-content-v1";
 const PRIMARY_PINK = "#eb22d4";
+const INTERACTION_ICONS: Record<string, string> = {
+  Likes: likeIcon,
+  Comments: commentIcon,
+  Reposts: repostIcon,
+  Shares: shareIcon,
+  Saves: bookmarkIcon,
+};
 
 const STARTER_CONTENT_SECTIONS: ContentSection[] = [
   { id: "starter-1", thumbnail: "", title: "This is the kind of movie that will …", age: "6h", likes: "10", comments: "0", shares: "0", views: "1.3K" },
@@ -812,7 +821,10 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
         <SectionTitle>Interactions by content type</SectionTitle>
         <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {["All", "Likes", "Comments", "Reposts", "Shares", "Saves"].map((item) => (
-            <button key={item} type="button" onClick={() => setInteractionFilter(item)} className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] ${interactionFilter === item ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>{item === "Likes" ? "♡ " : item === "Comments" ? "▢ " : item === "Reposts" ? "⟳ " : ""}{item}</button>
+            <button key={item} type="button" onClick={() => setInteractionFilter(item)} className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] ${interactionFilter === item ? "border-transparent bg-[#242a2f]" : "border-white/15"}`}>
+              {INTERACTION_ICONS[item] ? <img src={INTERACTION_ICONS[item]} alt="" aria-hidden="true" className="h-[15px] w-[15px] object-contain" /> : null}
+              {item}
+            </button>
           ))}
         </div>
         <Legend items={[["Followers", PRIMARY_PINK], ["Non-followers", "#e17bdd"], ["Facebook", "#371936"]]} />
