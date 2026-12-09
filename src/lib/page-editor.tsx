@@ -197,7 +197,8 @@ function EditPercentage({ values, field, label, onChange }: {
       onChange={(event) => onChange(field, event.target.value)}
       onBlur={(event) => {
         const value = event.currentTarget.value.trim();
-        if (value && !value.endsWith("%")) onChange(field, `${value}%`);
+        const normalized = `${(Math.round(percent(value) * 10) / 10).toFixed(1)}%`;
+        if (value !== normalized) onChange(field, normalized);
       }}
       className="w-[58px] rounded-sm bg-transparent text-right text-[12px] font-medium text-white/95 outline-none hover:bg-white/5 focus:bg-white/10 focus:ring-1 focus:ring-[#eb22d4]/70"
     />
@@ -312,6 +313,39 @@ function ContentSectionDialog({
 function percent(value: string) {
   const parsed = Number.parseFloat(value.replace(/[^0-9.-]/g, ""));
   return Number.isFinite(parsed) ? Math.max(0, Math.min(100, parsed)) : 0;
+}
+
+const GENDER_PERCENT_FIELDS = ["women", "men"];
+const AGE_PERCENT_FIELDS = Array.from({ length: 7 }, (_, index) => `age${index + 1}`);
+const COUNTRY_PERCENT_FIELDS = Array.from({ length: 5 }, (_, index) => `country${index + 1}Value`);
+const LANGUAGE_PERCENT_FIELDS = Array.from({ length: 5 }, (_, index) => `language${index + 1}Value`);
+const BALANCED_PERCENT_GROUPS = [GENDER_PERCENT_FIELDS, AGE_PERCENT_FIELDS, COUNTRY_PERCENT_FIELDS, LANGUAGE_PERCENT_FIELDS];
+
+function formatPercent(value: number) {
+  return `${(Math.round(value * 10) / 10).toFixed(1)}%`;
+}
+
+function rebalancePercentGroup(current: PageValues, fields: string[], changedField: string, rawValue: string): PageValues {
+  const changed = Math.round(percent(rawValue) * 10) / 10;
+  const remaining = Math.round((100 - changed) * 10) / 10;
+  const otherFields = fields.filter((field) => field !== changedField);
+  const weights = otherFields.map((field) => percent(current[field] ?? "0"));
+  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+  let unallocated = remaining;
+  const balanced: PageValues = { [changedField]: rawValue };
+
+  otherFields.forEach((field, index) => {
+    const weight = weightTotal > 0 ? weights[index] : 1;
+    const denominator = weightTotal > 0 ? weightTotal : otherFields.length;
+    const share = index === otherFields.length - 1
+      ? unallocated
+      : Math.min(unallocated, Math.round((remaining * weight / denominator) * 10) / 10);
+    const roundedShare = Math.max(0, Math.round(share * 10) / 10);
+    balanced[field] = formatPercent(roundedShare);
+    unallocated = Math.max(0, Math.round((unallocated - roundedShare) * 10) / 10);
+  });
+
+  return balanced;
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -750,7 +784,26 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   }, []);
 
   const update = (field: string, value: string) => {
-    const next = { ...values, [field]: value };
+    const group = BALANCED_PERCENT_GROUPS.find((fields) => fields.includes(field));
+    const next = group
+      ? { ...values, ...rebalancePercentGroup(values, group, field, value) }
+      : { ...values, [field]: value };
+
+    if (AGE_PERCENT_FIELDS.includes(field)) {
+      AGE_PERCENT_FIELDS.forEach((ageField) => {
+        const womenField = `${ageField}Women`;
+        const menField = `${ageField}Men`;
+        const oldWomen = percent(values[womenField] ?? "0");
+        const oldMen = percent(values[menField] ?? "0");
+        const oldTotal = oldWomen + oldMen;
+        const newTotal = percent(next[ageField] ?? "0");
+        const womenShare = oldTotal > 0 ? oldWomen / oldTotal : 0.5;
+        const womenValue = Math.round(newTotal * womenShare * 10) / 10;
+        next[womenField] = formatPercent(womenValue);
+        next[menField] = formatPercent(Math.max(0, newTotal - womenValue));
+      });
+    }
+
     setValues(next);
     try { localStorage.setItem(PAGE_VALUES_KEY, JSON.stringify(next)); } catch {}
   };
