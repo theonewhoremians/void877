@@ -615,7 +615,7 @@ function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
   };
 
   return (
-    <div ref={graphRef} className="mt-5 flex h-24 items-end justify-center gap-1.5 border-b touch-none" style={{ borderColor: PRIMARY_PINK }}>
+    <div ref={graphRef} className="mt-5 flex h-[134.4px] items-end justify-center gap-1.5 border-b touch-none" style={{ borderColor: PRIMARY_PINK }}>
       {points.map((point, index) => (
         <button
           key={index}
@@ -763,6 +763,11 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   const [contentDraft, setContentDraft] = useState<ContentSectionDraft>(EMPTY_CONTENT_SECTION);
   const [graphPointsVisible, setGraphPointsVisible] = useState(false);
   const contentHoldTimerRef = useRef<number | null>(null);
+  const infoMenuRef = useRef<HTMLDivElement | null>(null);
+  const infoHoldTimerRef = useRef<number | null>(null);
+  const infoShimmerTimerRef = useRef<number | null>(null);
+  const infoHoldTriggeredRef = useRef(false);
+  const [infoShimmering, setInfoShimmering] = useState(false);
 
   useEffect(() => {
     try {
@@ -776,6 +781,15 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   }, []);
 
   useEffect(() => {
+    if (!infoOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!infoMenuRef.current?.contains(event.target as Node)) setInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    return () => document.removeEventListener("pointerdown", closeOnOutsidePointer);
+  }, [infoOpen]);
+
+  useEffect(() => {
     try {
       const saved = localStorage.getItem(CONTENT_SECTIONS_KEY);
       if (saved) {
@@ -787,6 +801,8 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
 
   useEffect(() => () => {
     if (contentHoldTimerRef.current !== null) window.clearTimeout(contentHoldTimerRef.current);
+    if (infoHoldTimerRef.current !== null) window.clearTimeout(infoHoldTimerRef.current);
+    if (infoShimmerTimerRef.current !== null) window.clearTimeout(infoShimmerTimerRef.current);
   }, []);
 
   const update = (field: string, value: string) => {
@@ -873,6 +889,33 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
     try { localStorage.setItem(PAGE_EDITOR_TOP_GAP_KEY, next ? "on" : "off"); } catch {}
     return next;
   });
+  const infoMenuOptions = [{ id: "top-gap", label: "Top gap", checked: topGap, onToggle: toggleTopGap }];
+  const showInfoShimmer = () => {
+    setInfoShimmering(true);
+    if (infoShimmerTimerRef.current !== null) window.clearTimeout(infoShimmerTimerRef.current);
+    infoShimmerTimerRef.current = window.setTimeout(() => {
+      setInfoShimmering(false);
+      infoShimmerTimerRef.current = null;
+    }, 650);
+  };
+  const startInfoHold = () => {
+    infoHoldTriggeredRef.current = false;
+    if (infoHoldTimerRef.current !== null) window.clearTimeout(infoHoldTimerRef.current);
+    infoHoldTimerRef.current = window.setTimeout(() => {
+      infoHoldTriggeredRef.current = true;
+      infoHoldTimerRef.current = null;
+      setInfoOpen(true);
+    }, 2000);
+  };
+  const finishInfoHold = () => {
+    if (infoHoldTimerRef.current !== null) window.clearTimeout(infoHoldTimerRef.current);
+    infoHoldTimerRef.current = null;
+    if (!infoHoldTriggeredRef.current) showInfoShimmer();
+  };
+  const cancelInfoHold = () => {
+    if (infoHoldTimerRef.current !== null) window.clearTimeout(infoHoldTimerRef.current);
+    infoHoldTimerRef.current = null;
+  };
   const edit = (field: string, className = "") => <EditValue values={values} field={field} onChange={update} className={className} />;
   const tabs: PageTab[] = ["Home", "Performance", "Content", "Audience"];
   const changePeriod = (value: string) => update("period", value);
@@ -1109,17 +1152,30 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
             <button type="button" onClick={onExit} aria-label="Return to Single editor" className="-ml-1 flex h-9 w-9 items-center justify-center text-white"><ArrowLeft className="h-6 w-6" strokeWidth={2.2} /></button>
             <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.02em]">{edit("dashboardTitle")}</div>
             <button type="button" onClick={saveDashboard} aria-label="Save dashboard" title="Save changes" className="flex h-9 w-8 items-center justify-center"><Share className="h-[22px] w-[22px]" strokeWidth={2} /></button>
-            <div className="relative">
-              <button type="button" onClick={() => setInfoOpen((open) => !open)} aria-label="Dashboard information and options" aria-expanded={infoOpen} className="flex h-9 w-8 items-center justify-center"><Info className="h-[22px] w-[22px]" strokeWidth={2} /></button>
+            <div className="relative" ref={infoMenuRef}>
+              <button
+                type="button"
+                onPointerDown={(event) => { if (event.button === 0) startInfoHold(); }}
+                onPointerUp={finishInfoHold}
+                onPointerLeave={cancelInfoHold}
+                onPointerCancel={cancelInfoHold}
+                onContextMenu={(event) => event.preventDefault()}
+                onClick={(event) => { if (event.detail === 0) { showInfoShimmer(); setInfoOpen(true); } }}
+                aria-label="Dashboard information. Hold for 2 seconds to open options."
+                aria-haspopup="true"
+                aria-expanded={infoOpen}
+                className="flex h-9 w-8 items-center justify-center"
+              ><Info className="h-[22px] w-[22px]" strokeWidth={2} /></button>
               {infoOpen ? (
-                <div className="absolute right-0 top-10 z-50 w-52 rounded-xl border border-white/10 bg-[#242a2f] p-2 shadow-xl">
-                  <button type="button" role="switch" aria-checked={topGap} onClick={toggleTopGap} className="flex min-h-10 w-full items-center justify-between rounded-lg px-2 text-left text-sm text-white hover:bg-white/10">
-                    <span>Top gap</span>
-                    <span className={`relative h-5 w-9 rounded-full transition-colors ${topGap ? "bg-[#eb22d4]" : "bg-white/20"}`}>
-                      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${topGap ? "translate-x-[18px]" : "translate-x-0.5"}`} />
-                    </span>
-                  </button>
-                  <p className="border-t border-white/10 px-2 pt-2 text-[11px] leading-4 text-white/65">Your dashboard summarizes performance and audience activity.</p>
+                <div aria-label="Page editor options" className="absolute right-0 top-10 z-50 w-52 rounded-xl border border-white/10 bg-[#242a2f] p-2 shadow-xl">
+                  {infoMenuOptions.map((option) => (
+                    <button key={option.id} type="button" role="switch" aria-checked={option.checked} onClick={option.onToggle} className="flex min-h-10 w-full items-center justify-between rounded-lg px-2 text-left text-sm text-white hover:bg-white/10">
+                      <span>{option.label}</span>
+                      <span className={`relative h-5 w-9 rounded-full transition-colors ${option.checked ? "bg-[#eb22d4]" : "bg-white/20"}`}>
+                        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${option.checked ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+                      </span>
+                    </button>
+                  ))}
                 </div>
               ) : null}
             </div>
@@ -1134,7 +1190,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           </nav>
         </header>
 
-        <main className="space-y-3 px-0 pb-4 pt-3">
+        <main className={`space-y-3 px-0 pb-4 pt-3 ${infoShimmering ? "insight-shimmer-surface" : ""}`}>
           {page === "Home" ? renderHome() : null}
           {page === "Performance" ? renderPerformance() : null}
           {page === "Content" ? renderContent() : null}
