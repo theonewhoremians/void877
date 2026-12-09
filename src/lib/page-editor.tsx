@@ -324,6 +324,9 @@ function PercentRow({
   const first = percent(values[segmentField ?? valueField] ?? "0");
   const second = secondField ? percent(values[secondField] ?? "0") : 0;
   const total = secondField ? percent(values[valueField] ?? "0") : first;
+  const hasSecondSegment = Boolean(secondField && secondColor && first > 0 && second > 0);
+  const firstShare = (first / Math.max(0.01, first + second)) * 100;
+  const singleColor = first > 0 ? color : secondColor ?? color;
   return (
     <div className="mb-4 last:mb-0">
       <div className="mb-2 flex items-center justify-between text-[12px]">
@@ -331,9 +334,12 @@ function PercentRow({
         <EditValue values={values} field={valueField} onChange={onChange} className="font-medium text-white/95" />
       </div>
       <div className="h-[9px] overflow-hidden rounded-full bg-[#293035]">
-        <div className="flex h-full" style={{ width: `${total}%` }}>
-          <span className="h-full" style={{ width: `${first / Math.max(0.01, first + second) * 100}%`, background: color }} />
-          {secondField && secondColor ? <span className="h-full flex-1" style={{ background: secondColor }} /> : null}
+        <div className={`relative flex h-full${hasSecondSegment ? "" : " rounded-full"}`} style={{ width: `${total}%` }}>
+          <span className="h-full rounded-full" style={{ flex: hasSecondSegment ? `${first} 1 0%` : "1 1 0%", background: hasSecondSegment ? color : singleColor }} />
+          {hasSecondSegment ? <>
+            <span className="h-full rounded-full" style={{ flex: `${second} 1 0%`, background: secondColor }} />
+            <span className="absolute inset-y-0 z-10 -translate-x-1/2 rounded-full bg-[#0b1013]" style={{ left: `${firstShare}%`, width: "min(3px, 25%)" }} />
+          </> : null}
         </div>
       </div>
     </div>
