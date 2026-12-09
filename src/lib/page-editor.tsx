@@ -10,7 +10,6 @@ import {
 } from "@/services/license";
 import {
   ArrowLeft,
-  BatteryFull,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -19,10 +18,8 @@ import {
   History,
   Info,
   Share,
-  Signal,
   TriangleAlert,
   TrendingUp,
-  Wifi,
 } from "lucide-react";
 
 type PageTab = "Home" | "Performance" | "Content" | "Audience";
@@ -507,10 +504,6 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
     <div className="min-h-[100dvh] bg-[#0b1013] text-white" style={{ fontFamily: "Roboto, system-ui, sans-serif" }}>
       <div className="mx-auto min-h-[100dvh] max-w-[430px] bg-[#0b1013]">
         <header className="sticky top-0 z-40 bg-[#0b1013]">
-          <div className="flex h-[26px] items-center justify-between px-5 text-[11px] font-semibold">
-            <div className="flex items-center gap-1.5"><span>08:42</span><span className="text-[10px]">◔ ·</span></div>
-            <div className="flex items-center gap-1"><Signal className="h-3.5 w-3.5" /><Wifi className="h-3.5 w-3.5" /><BatteryFull className="h-4 w-4" /><span>87</span></div>
-          </div>
           <div className="flex h-[52px] items-center gap-4 px-4">
             <button type="button" onClick={onExit} aria-label="Return to Single editor" className="-ml-1 flex h-9 w-9 items-center justify-center text-white"><ArrowLeft className="h-6 w-6" strokeWidth={2.2} /></button>
             <div className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.02em]">{edit("dashboardTitle")}</div>
@@ -530,18 +523,13 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           </nav>
         </header>
 
-        <main className="space-y-3 px-0 pb-14 pt-3">
+        <main className="space-y-3 px-0 pb-4 pt-3">
           {page === "Home" ? renderHome() : null}
           {page === "Performance" ? renderPerformance() : null}
           {page === "Content" ? renderContent() : null}
           {page === "Audience" ? renderAudience() : null}
         </main>
 
-        <div className="fixed bottom-0 left-1/2 z-50 flex h-[40px] w-full max-w-[430px] -translate-x-1/2 items-center justify-around bg-[#0b1013] px-10 text-white/70" aria-hidden="true">
-          <span className="flex h-4 items-center gap-[3px]"><i className="h-3.5 w-[2px] rounded-full bg-white/55" /><i className="h-3.5 w-[2px] rounded-full bg-white/55" /><i className="h-3.5 w-[2px] rounded-full bg-white/55" /></span>
-          <span className="h-[17px] w-[17px] rounded-full border-2 border-white/55" />
-          <ChevronDown className="h-5 w-5 -rotate-90" />
-        </div>
       </div>
     </div>
   );

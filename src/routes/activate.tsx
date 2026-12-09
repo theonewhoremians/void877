@@ -5,6 +5,8 @@ import { activateLicense, createDeviceId, loadSession } from "@/services/license
 
 export const Route = createFileRoute("/activate")({ component: ActivatePage });
 
+const PRIMARY_PINK = "#eb22d4";
+
 function ActivatePage() {
   const navigate = useNavigate();
   const [code, setCode] = useState("");
@@ -42,7 +44,7 @@ function ActivatePage() {
       <div className="w-full max-w-3xl">
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <section className="rounded-2xl border border-white/10 bg-zinc-900 p-7 shadow-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[.2em] text-fuchsia-400">EditFlow</p>
+            <p className="text-xs font-semibold uppercase tracking-[.2em]" style={{ color: PRIMARY_PINK }}>EditFlow</p>
             <p className="mt-3 text-xs font-semibold uppercase tracking-[.16em] text-zinc-400">Single editor</p>
             <h1 className="mt-2 text-2xl font-semibold">Enter Access Code</h1>
             {state === "checking" ? (
@@ -59,13 +61,15 @@ function ActivatePage() {
                     maxLength={14}
                     autoComplete="off"
                     autoFocus
-                    className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-fuchsia-400"
+                    className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
+                    style={{ caretColor: PRIMARY_PINK }}
                   />
                 </label>
                 {message && <p role="alert" className="text-sm text-red-400">{message}</p>}
                 <button
                   disabled={busy}
-                  className="w-full rounded-lg bg-fuchsia-500 px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  className="w-full rounded-lg px-4 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{ backgroundColor: PRIMARY_PINK }}
                 >
                   {busy ? "Activating…" : "Open Single editor"}
                 </button>
