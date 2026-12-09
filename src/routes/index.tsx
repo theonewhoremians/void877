@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { PageEditor } from "@/lib/page-editor";
 import {
   ArrowLeft,
   Info,
@@ -38,6 +39,7 @@ const ORIGINAL_IMPORTED_THUMB_KEY = "reel-insights-original-imported-thumb-url";
 const THUMBNAIL_ASPECT_RATIO_KEY = "reel-insights-thumbnail-aspect-ratio-v1";
 const AGE_EDITED_KEYS_KEY = "reel-insights-age-edited-keys-v1";
 const LAYOUTS_KEY = "reel-insights-layouts-v1";
+const PAGE_EDITOR_MODE_KEY = "reel-insights-editor-mode-v1";
 const LICENSE_REVALIDATE_MS = 60_000;
 const GRAPH_POINT_COUNT = 32;
 const WATCH_GRAPH_POINT_COUNT = 40;
@@ -801,6 +803,7 @@ function ReelInsightsPage() {
   const [thumbnailAspectRatio, setThumbnailAspectRatio] =
     useState<ThumbnailAspectRatio>("square");
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [isPageEditor, setIsPageEditor] = useState(false);
   const [isTrendLoading, setIsTrendLoading] = useState(false);
   const [topGap, setTopGap] = useState(false);
   const [isLayoutsOpen, setIsLayoutsOpen] = useState(false);
@@ -838,6 +841,10 @@ function ReelInsightsPage() {
 
   useEffect(() => {
     try { setTopGap(localStorage.getItem(TOP_GAP_KEY) === "on"); } catch {}
+  }, []);
+
+  useEffect(() => {
+    try { setIsPageEditor(localStorage.getItem(PAGE_EDITOR_MODE_KEY) === "page"); } catch {}
   }, []);
 
   useEffect(() => {
@@ -964,6 +971,17 @@ function ReelInsightsPage() {
   }, []);
 
   if (access !== "allowed") return <AccessGate />;
+
+  const swapToPageEditor = () => {
+    flushPendingSave();
+    setIsMoreMenuOpen(false);
+    setIsPageEditor(true);
+    try { localStorage.setItem(PAGE_EDITOR_MODE_KEY, "page"); } catch {}
+  };
+  const swapToSingleEditor = () => {
+    setIsPageEditor(false);
+    try { localStorage.setItem(PAGE_EDITOR_MODE_KEY, "single"); } catch {}
+  };
 
   const onPickThumb = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1346,6 +1364,8 @@ function ReelInsightsPage() {
     }
   };
 
+  if (isPageEditor) return <PageEditor onExit={swapToSingleEditor} />;
+
   return (
     <div
       className="min-h-screen bg-[#0c0f14] text-zinc-100"
@@ -1441,6 +1461,13 @@ function ReelInsightsPage() {
                   className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/10"
                 >
                   Layouts
+                </button>
+                <button
+                  type="button"
+                  onClick={swapToPageEditor}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-white hover:bg-white/10"
+                >
+                  Swap
                 </button>
               </div>
             )}
