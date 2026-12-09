@@ -6,6 +6,7 @@ import {
   getLicenseStatus,
   isLicenseDenied,
   loadSession,
+  rememberEditor,
   saveSession,
 } from "@/services/license";
 import {
@@ -740,7 +741,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   );
 }
 
-export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () => void; openOnMount?: boolean }) {
+export function PageEditorAccess({ onExit, onAccess, openOnMount = true }: { onExit: () => void; onAccess?: () => void; openOnMount?: boolean }) {
   const [access, setAccess] = useState<"checking" | "required" | "allowed">(openOnMount ? "checking" : "required");
   const [shouldCheckSession, setShouldCheckSession] = useState(openOnMount);
   const [code, setCode] = useState("");
@@ -779,6 +780,7 @@ export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () =>
         if (status.token && status.expiresAt) {
           saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license }, "page");
         }
+        if (active) rememberEditor("page");
         if (active) {
           setHasSavedSession(true);
           setAccess("allowed");
@@ -832,9 +834,11 @@ export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () =>
       if (status.token && status.expiresAt) {
         saveSession({ ...session, token: status.token, expiresAt: status.expiresAt, license: status.license }, "page");
       }
+      rememberEditor("page");
       setHasSavedSession(true);
       setShouldCheckSession(true);
       setAccess("allowed");
+      onAccess?.();
     } catch (error) {
       if (isLicenseDenied(error)) {
         clearSession("page");
@@ -857,6 +861,7 @@ export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () =>
       setHasSavedSession(true);
       setShouldCheckSession(true);
       setAccess("allowed");
+      onAccess?.();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Page editor activation failed.");
     } finally {
@@ -875,7 +880,6 @@ export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () =>
         <p className="mt-3 text-zinc-400">Checking Page editor access…</p>
       ) : (
         <>
-          <p className="mt-2 text-sm text-zinc-400">Enter a Page editor key to continue.</p>
           {hasSavedSession && (
             <button
               type="button"
@@ -887,8 +891,8 @@ export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () =>
             </button>
           )}
           <form className="mt-6 space-y-4" onSubmit={submit}>
-            <label className="block text-sm text-zinc-300">
-              Page editor access code
+            <label className="block">
+              <span className="sr-only">Page editor access code</span>
               <input
                 value={code}
                 onChange={(event) => setCode(event.target.value.toUpperCase())}
@@ -897,7 +901,7 @@ export function PageEditorAccess({ onExit, openOnMount = true }: { onExit: () =>
                 maxLength={14}
                 autoComplete="off"
                 autoFocus
-                className="mt-2 w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
+                className="w-full rounded-lg border border-white/15 bg-black px-3 py-3 font-mono tracking-wider outline-none focus:border-[#eb22d4]"
                 style={{ caretColor: PRIMARY_PINK }}
               />
             </label>

@@ -18,6 +18,20 @@ const SESSION_KEYS: Record<EditorType, string> = {
   single: "editflow-license-session",
   page: "editflow-page-editor-license-session",
 };
+const PREFERRED_EDITOR_KEY = "editflow-preferred-editor";
+
+export function getPreferredEditor(): EditorType {
+  try {
+    const saved = localStorage.getItem(PREFERRED_EDITOR_KEY);
+    if (saved === "single" || saved === "page") return saved;
+    if (loadSession("page") && !loadSession("single")) return "page";
+  } catch {}
+  return "single";
+}
+
+export function rememberEditor(editorType: EditorType) {
+  try { localStorage.setItem(PREFERRED_EDITOR_KEY, editorType); } catch {}
+}
 
 export class LicenseServiceError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -69,6 +83,7 @@ export async function activateLicense(accessCode: string, deviceId: string, appV
   if (returnedType !== editorType) throw clientError(`This access code is for the ${returnedType === "page" ? "Page" : "Single"} editor.`, 403);
   const session = { ...result, license: { ...result.license, editorType } };
   saveSession(session, editorType);
+  rememberEditor(editorType);
   return session;
 }
 

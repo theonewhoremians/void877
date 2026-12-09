@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { PageEditorAccess } from "@/lib/page-editor";
-import { activateLicense, createDeviceId, loadSession } from "@/services/license";
+import { activateLicense, createDeviceId, getPreferredEditor, loadSession } from "@/services/license";
 
 export const Route = createFileRoute("/activate")({ component: ActivatePage });
 
@@ -15,8 +15,8 @@ function ActivatePage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (loadSession("single")) {
-      // Let the home route validate or renew the saved Single editor session.
+    if (getPreferredEditor() === "page" || loadSession("single")) {
+      // Let the home route validate the saved session for the selected editor.
       void navigate({ to: "/", replace: true });
       return;
     }
@@ -78,6 +78,7 @@ function ActivatePage() {
           </section>
           <PageEditorAccess
             onExit={() => void navigate({ to: "/", replace: true })}
+            onAccess={() => void navigate({ to: "/", replace: true })}
             openOnMount={false}
           />
         </div>

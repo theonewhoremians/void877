@@ -24,6 +24,8 @@ import {
   getLicenseStatus,
   isLicenseDenied,
   loadSession,
+  getPreferredEditor,
+  rememberEditor,
   saveSession,
 } from "@/services/license";
 import { importPublicInstagramReel } from "@/services/instagram-import";
@@ -803,6 +805,7 @@ function ReelInsightsPage() {
     useState<ThumbnailAspectRatio>("square");
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [isPageEditor, setIsPageEditor] = useState(false);
+  const [editorPreferenceLoaded, setEditorPreferenceLoaded] = useState(false);
   const [isTrendLoading, setIsTrendLoading] = useState(false);
   const [topGap, setTopGap] = useState(false);
   const [isLayoutsOpen, setIsLayoutsOpen] = useState(false);
@@ -824,6 +827,11 @@ function ReelInsightsPage() {
   const chartFileRef = useRef<HTMLInputElement | null>(null);
   const importSequenceRef = useRef(0);
   const editedAgeKeysRef = useRef(new Set<"a1" | "a2" | "a3" | "a4" | "a5" | "a6">());
+
+  useEffect(() => {
+    setIsPageEditor(getPreferredEditor() === "page");
+    setEditorPreferenceLoaded(true);
+  }, []);
 
   useEffect(() => {
     if (!importNotice) return;
@@ -874,7 +882,7 @@ function ReelInsightsPage() {
   }, []);
 
   useEffect(() => {
-    if (isPageEditor) return;
+    if (!editorPreferenceLoaded || isPageEditor) return;
     let active = true;
 
     // Keep local development testable without weakening production licensing.
@@ -944,7 +952,7 @@ function ReelInsightsPage() {
       window.removeEventListener("online", handleWindowFocus);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [navigate, isPageEditor]);
+  }, [navigate, isPageEditor, editorPreferenceLoaded]);
 
   useEffect(() => {
     try {
@@ -969,9 +977,11 @@ function ReelInsightsPage() {
   const swapToPageEditor = () => {
     flushPendingSave();
     setIsMoreMenuOpen(false);
+    rememberEditor("page");
     setIsPageEditor(true);
   };
   const swapToSingleEditor = () => {
+    rememberEditor("single");
     setIsPageEditor(false);
   };
 
