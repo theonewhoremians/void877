@@ -84,6 +84,14 @@ const initialPageValues: PageValues = {
   viewsLabel: "Views",
   views: "492,669",
   viewsChange: "-58.1% vs 6 Nov",
+  homeGraphStartDate: "7 Nov",
+  homeGraphEndDate: "6 Dec",
+  performanceGraphStartDate: "7 Nov",
+  performanceGraphMiddleDate: "22 Nov",
+  performanceGraphEndDate: "6 Dec",
+  audienceGraphStartDate: "7 Nov",
+  audienceGraphMiddleDate: "22 Nov",
+  audienceGraphEndDate: "6 Dec",
   followersLabel: "Followers",
   followers: "17,100",
   followersChange: "-4.0% vs 6 Nov",
@@ -390,16 +398,27 @@ function DatePicker({
   );
 }
 
-const HOME_VIEWS_GRAPH = [83, 76, 80, 65, 78, 87, 70, 72, 26, 80];
-const PERFORMANCE_GRAPH = [57, 63, 57, 21, 63, 68, 50, 61, 56, 63, 65, 64, 63, 61, 59, 61];
-const AUDIENCE_GRAPH = [6, 11, 19, 25, 34, 39, 48, 54, 57, 64, 68, 73, 78, 85, 92, 97];
+function resampleGraphPoints(source: number[], count: number) {
+  return Array.from({ length: count }, (_, index) => {
+    const position = (index / (count - 1)) * (source.length - 1);
+    const lower = Math.floor(position);
+    const upper = Math.min(source.length - 1, lower + 1);
+    const fraction = position - lower;
+    return Math.round(source[lower] + (source[upper] - source[lower]) * fraction);
+  });
+}
+
+const GRAPH_POINT_COUNT = 40;
+const HOME_VIEWS_GRAPH = resampleGraphPoints([83, 76, 80, 65, 78, 87, 70, 72, 26, 80], GRAPH_POINT_COUNT);
+const PERFORMANCE_GRAPH = resampleGraphPoints([57, 63, 57, 21, 63, 68, 50, 61, 56, 63, 65, 64, 63, 61, 59, 61], GRAPH_POINT_COUNT);
+const AUDIENCE_GRAPH = resampleGraphPoints([6, 11, 19, 25, 34, 39, 48, 54, 57, 64, 68, 73, 78, 85, 92, 97], GRAPH_POINT_COUNT);
 const ACTIVE_TIMES_GRAPH = [28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58];
 
 function savedGraphPoints(value: string | undefined, defaults: number[]) {
   try {
     const saved = JSON.parse(value ?? "null") as unknown;
-    if (Array.isArray(saved) && saved.length === defaults.length && saved.every(Number.isFinite)) {
-      return saved.map((point) => Math.max(0, Math.min(100, Number(point))));
+    if (Array.isArray(saved) && saved.length > 1 && saved.every((point) => typeof point === "number" && Number.isFinite(point))) {
+      return resampleGraphPoints(saved.map((point) => Math.max(0, Math.min(100, point))), defaults.length);
     }
   } catch {}
   return defaults;
@@ -455,7 +474,19 @@ function EditableLineGraph({
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       className={`${className} touch-none select-none`}
-      aria-label="Editable graph. Drag a pink point up or down to change it."
+      aria-label={`Editable graph with ${points.length} points. Drag near a point up or down to change it.`}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        onEdit?.();
+        const rect = svgRef.current?.getBoundingClientRect();
+        if (!rect || !rect.width) return;
+        const viewX = ((event.clientX - rect.left) / rect.width) * width;
+        const index = Math.max(0, Math.min(points.length - 1, Math.round((viewX / (width - 1)) * (points.length - 1))));
+        svgRef.current?.setPointerCapture(event.pointerId);
+        setDragging(index);
+        setPointAt(index, event.clientY);
+      }}
       onPointerMove={(event) => { if (dragging !== null) setPointAt(dragging, event.clientY); }}
       onPointerUp={(event) => {
         if (svgRef.current?.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId);
@@ -464,6 +495,7 @@ function EditableLineGraph({
       onPointerCancel={() => setDragging(null)}
       onLostPointerCapture={() => setDragging(null)}
     >
+      <rect x="0" y="0" width={width} height={height} fill="transparent" pointerEvents="all" />
       {guides.map((y) => <line key={y} x1="0" y1={y} x2={width} y2={y} stroke="rgba(255,255,255,.09)" />)}
       <path d={path} fill="none" stroke={PRIMARY_PINK} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
       {points.map((point, index) => {
@@ -485,13 +517,6 @@ function EditableLineGraph({
               aria-valuemax={100}
               aria-valuenow={point}
               className="cursor-ns-resize outline-none focus-visible:stroke-white"
-              onPointerDown={(event) => {
-                event.preventDefault();
-                onEdit?.();
-                event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-                setDragging(index);
-                setPointAt(index, event.clientY);
-              }}
               onKeyDown={(event) => {
                 if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
                 event.preventDefault();
@@ -571,6 +596,9 @@ function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
 function TrendChart({ values, onChange, audience = false, showPoints, onEdit }: { values: PageValues; onChange: (field: string, value: string) => void; audience?: boolean; showPoints: boolean; onEdit: () => void }) {
   const topLabel = audience ? "17.8K" : "38.9K";
   const midLabel = audience ? "17K" : "19.4K";
+  const dateFields = audience
+    ? ["audienceGraphStartDate", "audienceGraphMiddleDate", "audienceGraphEndDate"]
+    : ["performanceGraphStartDate", "performanceGraphMiddleDate", "performanceGraphEndDate"];
   return (
     <div className="relative mt-6 h-[166px] pl-9">
       <div className="absolute left-0 top-0 text-[11px] text-white/55">{topLabel}</div>
@@ -590,7 +618,7 @@ function TrendChart({ values, onChange, audience = false, showPoints, onEdit }: 
         onEdit={onEdit}
       />
       <div className="absolute bottom-0 left-9 right-0 flex justify-between text-[10px] text-white/55">
-        <span>7 Nov</span><span>22 Nov</span><span>6 Dec</span>
+        {dateFields.map((field) => <EditValue key={field} values={values} field={field} onChange={onChange} />)}
       </div>
     </div>
   );
@@ -767,7 +795,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
               showPoints={graphPointsVisible}
               onEdit={() => setGraphPointsVisible(true)}
             />
-            <div className="mt-1 flex justify-between text-[9px] text-white/55"><span>7 Nov</span><span>6 Dec</span></div>
+            <div className="mt-1 flex justify-between text-[9px] text-white/55">{edit("homeGraphStartDate")} {edit("homeGraphEndDate")}</div>
           </div>
           <SmallMetric values={values} labelField="followersLabel" valueField="followers" changeField="followersChange" onChange={update} />
           <SmallMetric values={values} labelField="netFollowersLabel" valueField="netFollowers" onChange={update} />
