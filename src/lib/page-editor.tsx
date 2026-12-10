@@ -747,6 +747,22 @@ function AccountStatusIcon() {
   );
 }
 
+function AccountStatusResolvedIcon() {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className="h-[18px] w-[18px] shrink-0">
+      <defs>
+        <radialGradient id="account-status-green" cx="44%" cy="42%" r="70%">
+          <stop offset="0%" stopColor="#08f45b" />
+          <stop offset="62%" stopColor="#00e951" />
+          <stop offset="100%" stopColor="#00d748" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill="url(#account-status-green)" />
+      <path d="m20.5 32.5 8.4 8.4 15.8-17.2" fill="none" stroke="#080b0d" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function PageEditor({ onExit }: { onExit: () => void }) {
   const [page, setPage] = useState<PageTab>("Home");
   const [values, setValues] = useState<PageValues>(initialPageValues);
@@ -757,6 +773,7 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
   const [activeDay, setActiveDay] = useState("Su");
   const [infoOpen, setInfoOpen] = useState(false);
   const [topGap, setTopGap] = useState(false);
+  const [accountStatusResolved, setAccountStatusResolved] = useState(false);
   const [contentSections, setContentSections] = useState<ContentSection[]>(STARTER_CONTENT_SECTIONS);
   const [isContentDialogOpen, setIsContentDialogOpen] = useState(false);
   const [editingContentId, setEditingContentId] = useState<string | null>(null);
@@ -959,7 +976,12 @@ export function PageEditor({ onExit }: { onExit: () => void }) {
           <ChevronRight className="h-5 w-5 text-white/75" />
         </div>
         <div className="grid grid-cols-3 gap-2.5">
-          <ToolTile title="Account Status" icon={<AccountStatusIcon />} />
+          <ToolTile
+            title="Account Status"
+            pressed={accountStatusResolved}
+            onClick={() => setAccountStatusResolved((current) => !current)}
+            icon={accountStatusResolved ? <AccountStatusResolvedIcon /> : <AccountStatusIcon />}
+          />
           <ToolTile title="Ad tools" icon={<TrendingUp className="h-[17px] w-[17px]" />} />
           <ToolTile title="Monetisation" icon={<CircleDollarSign className="h-[17px] w-[17px]" />} />
           <ToolTile title="Monthly recap" icon={<History className="h-[17px] w-[17px]" />} />
@@ -1414,9 +1436,9 @@ function SmallMetric({ values, labelField, valueField, changeField, onChange }: 
   );
 }
 
-function ToolTile({ title, icon, detail }: { title: string; icon?: React.ReactNode; detail?: string }) {
+function ToolTile({ title, icon, detail, onClick, pressed }: { title: string; icon?: React.ReactNode; detail?: string; onClick?: () => void; pressed?: boolean }) {
   return (
-    <button type="button" className="flex h-[86px] flex-col justify-between rounded-[13px] bg-[#242a2f] p-3 text-left">
+    <button type="button" onClick={onClick} aria-pressed={pressed} className="flex h-[86px] flex-col justify-between rounded-[13px] bg-[#242a2f] p-3 text-left">
       <span className="text-[11px] font-semibold leading-[14px]">{title}</span>
       {detail ? <span className="text-[11px] text-sky-300">{detail}</span> : icon ?? <Clock3 className="h-4 w-4" />}
     </button>
