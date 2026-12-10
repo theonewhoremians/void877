@@ -474,7 +474,7 @@ const GRAPH_POINT_COUNT = 40;
 const HOME_VIEWS_GRAPH = resampleGraphPoints([83, 76, 80, 65, 78, 87, 70, 72, 26, 80], GRAPH_POINT_COUNT);
 const PERFORMANCE_GRAPH = resampleGraphPoints([57, 63, 57, 21, 63, 68, 50, 61, 56, 63, 65, 64, 63, 61, 59, 61], GRAPH_POINT_COUNT);
 const AUDIENCE_GRAPH = resampleGraphPoints([6, 11, 19, 25, 34, 39, 48, 54, 57, 64, 68, 73, 78, 85, 92, 97], GRAPH_POINT_COUNT);
-const ACTIVE_TIMES_GRAPH = [28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58];
+const ACTIVE_TIMES_GRAPH = resampleGraphPoints([28, 43, 61, 90, 72, 71, 54, 46, 39, 51, 70, 58], 8);
 
 function savedGraphPoints(value: string | undefined, defaults: number[]) {
   try {
@@ -615,7 +615,8 @@ function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
   };
 
   return (
-    <div ref={graphRef} className="mt-5 flex h-[134.4px] items-end justify-center gap-1.5 border-b touch-none" style={{ borderColor: PRIMARY_PINK }}>
+    <>
+    <div ref={graphRef} className="mt-5 flex h-[134.4px] w-full items-end gap-1.5 border-b touch-none" style={{ borderColor: PRIMARY_PINK }}>
       {points.map((point, index) => (
         <button
           key={index}
@@ -626,7 +627,7 @@ function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={point}
-          className="relative h-full w-9 shrink p-0 outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="relative h-full min-w-0 flex-1 p-0 outline-none focus-visible:ring-2 focus-visible:ring-white"
           style={{ touchAction: "none" }}
           onPointerDown={(event) => {
             event.preventDefault();
@@ -652,6 +653,10 @@ function EditableBarGraph({ values, field, defaults, onChange, activeDay }: {
         </button>
       ))}
     </div>
+    <div className="mt-1.5 grid w-full grid-cols-8 gap-1.5 text-center text-[11px] text-white/55">
+      {["12a", "3a", "6a", "9a", "12p", "3p", "6p", "9p"].map((label) => <span key={label}>{label}</span>)}
+    </div>
+    </>
   );
 }
 
