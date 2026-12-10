@@ -75,6 +75,10 @@ const defaultViewsMain = resamplePoints([
 const defaultViewsTypical = resamplePoints([
   155, 150, 145, 140, 133, 126, 120, 113, 106, 100, 93, 86, 80, 73, 65, 55,
 ]);
+const defaultFollowersViewsMain = resamplePoints([154, 148, 151, 137, 132, 126, 121, 110, 114, 98, 92, 88, 77, 72, 58, 48]);
+const defaultFollowersViewsTypical = resamplePoints([155, 150, 145, 140, 134, 128, 122, 116, 110, 104, 98, 92, 86, 80, 74, 68]);
+const defaultNonFollowersViewsMain = resamplePoints([142, 136, 139, 125, 119, 108, 112, 96, 84, 79, 65, 70, 54, 47, 39, 30]);
+const defaultNonFollowersViewsTypical = resamplePoints([150, 145, 140, 135, 130, 125, 120, 115, 110, 105, 100, 95, 90, 85, 80, 75]);
 const defaultWatch = resamplePoints([
   15, 20, 26, 33, 41, 50, 58, 66, 74, 82, 90, 100, 110, 118, 126, 132,
 ], WATCH_GRAPH_POINT_COUNT);
@@ -385,6 +389,14 @@ const defaultData = {
   likesX1: "0:56",
   viewsMain: defaultViewsMain,
   viewsTypical: defaultViewsTypical,
+  viewsFollowersMain: defaultFollowersViewsMain,
+  viewsFollowersTypical: defaultFollowersViewsTypical,
+  viewsFollowersMainVisibleUntil: -1,
+  viewsFollowersTypicalVisibleUntil: -1,
+  viewsNonFollowersMain: defaultNonFollowersViewsMain,
+  viewsNonFollowersTypical: defaultNonFollowersViewsTypical,
+  viewsNonFollowersMainVisibleUntil: -1,
+  viewsNonFollowersTypicalVisibleUntil: -1,
   watch: defaultWatch,
   likesOverTime: defaultLikes,
   viewsMainVisibleUntil: -1,
@@ -394,6 +406,26 @@ const defaultData = {
 };
 
 type DataShape = typeof defaultData;
+const VIEWS_CHART_FIELDS = {
+  All: {
+    main: "viewsMain",
+    typical: "viewsTypical",
+    mainVisibleUntil: "viewsMainVisibleUntil",
+    typicalVisibleUntil: "viewsTypicalVisibleUntil",
+  },
+  Followers: {
+    main: "viewsFollowersMain",
+    typical: "viewsFollowersTypical",
+    mainVisibleUntil: "viewsFollowersMainVisibleUntil",
+    typicalVisibleUntil: "viewsFollowersTypicalVisibleUntil",
+  },
+  "Non-followers": {
+    main: "viewsNonFollowersMain",
+    typical: "viewsNonFollowersTypical",
+    mainVisibleUntil: "viewsNonFollowersMainVisibleUntil",
+    typicalVisibleUntil: "viewsNonFollowersTypicalVisibleUntil",
+  },
+} as const;
 type ThumbnailAspectRatio = "square" | "portrait";
 type ImpactStatus = "Higher" | "Lower" | "LowerGreen" | "Typical";
 type SavedLayout = {
@@ -625,6 +657,10 @@ function useLocalData() {
         const stored = JSON.parse(raw) as Partial<DataShape>;
         const viewsMain = stored.viewsMain ?? defaultViewsMain;
         const viewsTypical = stored.viewsTypical ?? defaultViewsTypical;
+        const viewsFollowersMain = stored.viewsFollowersMain ?? defaultFollowersViewsMain;
+        const viewsFollowersTypical = stored.viewsFollowersTypical ?? defaultFollowersViewsTypical;
+        const viewsNonFollowersMain = stored.viewsNonFollowersMain ?? defaultNonFollowersViewsMain;
+        const viewsNonFollowersTypical = stored.viewsNonFollowersTypical ?? defaultNonFollowersViewsTypical;
         const watch = stored.watch ?? defaultWatch;
         const likesOverTime = stored.likesOverTime ?? defaultLikes;
         const restoredData = {
@@ -638,10 +674,18 @@ function useLocalData() {
             : {}),
           viewsMain: resamplePoints(viewsMain),
           viewsTypical: resamplePoints(viewsTypical),
+          viewsFollowersMain: resamplePoints(viewsFollowersMain),
+          viewsFollowersTypical: resamplePoints(viewsFollowersTypical),
+          viewsNonFollowersMain: resamplePoints(viewsNonFollowersMain),
+          viewsNonFollowersTypical: resamplePoints(viewsNonFollowersTypical),
           watch: resamplePoints(watch, WATCH_GRAPH_POINT_COUNT),
           likesOverTime: resamplePoints(likesOverTime),
           viewsMainVisibleUntil: remapVisibleUntil(stored.viewsMainVisibleUntil ?? -1, viewsMain.length),
           viewsTypicalVisibleUntil: remapVisibleUntil(stored.viewsTypicalVisibleUntil ?? -1, viewsTypical.length),
+          viewsFollowersMainVisibleUntil: remapVisibleUntil(stored.viewsFollowersMainVisibleUntil ?? -1, viewsFollowersMain.length),
+          viewsFollowersTypicalVisibleUntil: remapVisibleUntil(stored.viewsFollowersTypicalVisibleUntil ?? -1, viewsFollowersTypical.length),
+          viewsNonFollowersMainVisibleUntil: remapVisibleUntil(stored.viewsNonFollowersMainVisibleUntil ?? -1, viewsNonFollowersMain.length),
+          viewsNonFollowersTypicalVisibleUntil: remapVisibleUntil(stored.viewsNonFollowersTypicalVisibleUntil ?? -1, viewsNonFollowersTypical.length),
           watchVisibleUntil: remapVisibleUntil(stored.watchVisibleUntil ?? -1, watch.length, WATCH_GRAPH_POINT_COUNT),
           likesVisibleUntil: remapVisibleUntil(stored.likesVisibleUntil ?? -1, likesOverTime.length),
         };
@@ -794,6 +838,7 @@ function ReelInsightsPage() {
   const [viewsTab, setViewsTab] = useState<
     "All" | "Followers" | "Non-followers"
   >("All");
+  const viewsChartFields = VIEWS_CHART_FIELDS[viewsTab];
   const [savedToast, setSavedToast] = useState(false);
   const [editing, setEditing] = useState(true);
   const [viewsEditableLine, setViewsEditableLine] = useState<"main" | "typical">("main");
@@ -1068,10 +1113,10 @@ function ReelInsightsPage() {
     const typical = resamplePoints(template.typical);
     save({
       ...data,
-      viewsMain: main,
-      viewsTypical: typical,
-      viewsMainVisibleUntil: remapVisibleUntil(template.mainVisibleUntil, template.main.length),
-      viewsTypicalVisibleUntil: remapVisibleUntil(template.typicalVisibleUntil, template.typical.length),
+      [viewsChartFields.main]: main,
+      [viewsChartFields.typical]: typical,
+      [viewsChartFields.mainVisibleUntil]: remapVisibleUntil(template.mainVisibleUntil, template.main.length),
+      [viewsChartFields.typicalVisibleUntil]: remapVisibleUntil(template.typicalVisibleUntil, template.typical.length),
     });
     setEditing(true);
     setIsViewsTemplateOpen(false);
@@ -1080,10 +1125,10 @@ function ReelInsightsPage() {
     const template: ViewsTemplate = {
       id: `saved-${Date.now()}`,
       name: `Saved pattern ${savedViewsTemplates.length + 1}`,
-      main: data.viewsMain.slice(),
-      typical: data.viewsTypical.slice(),
-      mainVisibleUntil: data.viewsMainVisibleUntil,
-      typicalVisibleUntil: data.viewsTypicalVisibleUntil,
+      main: data[viewsChartFields.main].slice(),
+      typical: data[viewsChartFields.typical].slice(),
+      mainVisibleUntil: data[viewsChartFields.mainVisibleUntil],
+      typicalVisibleUntil: data[viewsChartFields.typicalVisibleUntil],
     };
     persistViewsTemplates([...savedViewsTemplates, template]);
   };
@@ -1605,20 +1650,20 @@ function ReelInsightsPage() {
                   )}
                 </div>
                 <EditableLineChart
-                  main={data.viewsMain}
-                  typical={data.viewsTypical}
+                  main={data[viewsChartFields.main]}
+                  typical={data[viewsChartFields.typical]}
                   onMain={(value) => {
                     setEditing(true);
-                    set("viewsMain", value);
+                    set(viewsChartFields.main, value);
                   }}
                   onTypical={(value) => {
                     setEditing(true);
-                    set("viewsTypical", value);
+                    set(viewsChartFields.typical, value);
                   }}
-                  mainVisibleUntil={data.viewsMainVisibleUntil}
-                  typicalVisibleUntil={data.viewsTypicalVisibleUntil}
-                  onMainVisibleUntil={(value) => set("viewsMainVisibleUntil", value)}
-                  onTypicalVisibleUntil={(value) => set("viewsTypicalVisibleUntil", value)}
+                  mainVisibleUntil={data[viewsChartFields.mainVisibleUntil]}
+                  typicalVisibleUntil={data[viewsChartFields.typicalVisibleUntil]}
+                  onMainVisibleUntil={(value) => set(viewsChartFields.mainVisibleUntil, value)}
+                  onTypicalVisibleUntil={(value) => set(viewsChartFields.typicalVisibleUntil, value)}
                   showHandles={editing}
                   editableLine={viewsEditableLine}
                   yTop={data.chartMax}
