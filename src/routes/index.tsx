@@ -82,6 +82,70 @@ const defaultLikes = resamplePoints([
   125, 115, 105, 95, 88, 82, 78, 72, 68, 60, 55, 48, 42, 38, 32, 28,
 ]);
 
+type SectionChartKey = "summary" | "impact" | "sources" | "actions" | "interactions" | "audience" | "audienceDetails";
+type SectionChartData = {
+  main: number[];
+  typical: number[];
+  mainVisibleUntil: number;
+  typicalVisibleUntil: number;
+  yTop: string;
+  yMid: string;
+  xLabels: [string, string, string];
+};
+const sectionChart = (main: number[], typical: number[], yTop = "10K", yMid = "5K"): SectionChartData => ({
+  main: resamplePoints(main),
+  typical: resamplePoints(typical),
+  mainVisibleUntil: -1,
+  typicalVisibleUntil: -1,
+  yTop,
+  yMid,
+  xLabels: ["4 Dec", "8 Dec", "11 Dec"],
+});
+const DEFAULT_SECTION_CHARTS: Record<SectionChartKey, SectionChartData> = {
+  summary: sectionChart([155, 150, 144, 138, 132, 125, 118, 111, 104, 95, 86, 78, 70, 60, 48, 35], [155, 150, 145, 140, 135, 129, 123, 117, 111, 105, 99, 93, 87, 80, 72, 64]),
+  impact: sectionChart([150, 145, 138, 130, 125, 115, 108, 100, 92, 85, 76, 69, 60, 52, 44, 36], [155, 150, 145, 140, 134, 128, 122, 116, 110, 104, 98, 92, 86, 80, 74, 68], "100%", "50%"),
+  sources: sectionChart([152, 142, 146, 130, 122, 112, 105, 98, 88, 80, 69, 72, 61, 52, 43, 34], [155, 150, 145, 140, 135, 130, 124, 118, 112, 106, 100, 94, 88, 82, 76, 70], "100%", "50%"),
+  actions: sectionChart([150, 145, 137, 126, 119, 124, 112, 101, 94, 82, 72, 75, 62, 54, 43, 32], [155, 150, 145, 140, 135, 130, 125, 120, 114, 108, 102, 96, 90, 84, 78, 72], "1K", "500"),
+  interactions: sectionChart([145, 140, 136, 122, 130, 112, 116, 98, 91, 78, 84, 64, 57, 49, 40, 30], [155, 151, 146, 141, 136, 131, 126, 121, 116, 111, 106, 100, 94, 88, 82, 76], "1K", "500"),
+  audience: sectionChart([132, 128, 125, 120, 116, 112, 108, 104, 100, 96, 92, 88, 84, 80, 76, 72], [150, 146, 142, 138, 134, 130, 126, 122, 118, 114, 110, 106, 102, 98, 94, 90], "100%", "50%"),
+  audienceDetails: sectionChart([153, 145, 136, 126, 117, 108, 99, 91, 82, 74, 66, 59, 52, 46, 39, 32], [155, 150, 145, 140, 135, 130, 125, 120, 115, 110, 105, 100, 95, 90, 85, 80], "100%", "50%"),
+};
+
+function normalizeSectionCharts(value: unknown): Record<SectionChartKey, SectionChartData> {
+  const stored = value && typeof value === "object" ? value as Partial<Record<SectionChartKey, Partial<SectionChartData>>> : {};
+  const normalize = (key: SectionChartKey) => {
+    const defaults = DEFAULT_SECTION_CHARTS[key];
+    const chart = stored[key] ?? {};
+    const validPoints = (points: unknown, fallback: number[]) =>
+      Array.isArray(points) && points.length > 1 && points.every((point) => typeof point === "number" && Number.isFinite(point))
+        ? resamplePoints(points)
+        : fallback;
+    const labels = Array.isArray(chart.xLabels) && chart.xLabels.length === 3 && chart.xLabels.every((label) => typeof label === "string")
+      ? chart.xLabels as [string, string, string]
+      : defaults.xLabels;
+    return {
+      ...defaults,
+      ...chart,
+      main: validPoints(chart.main, defaults.main),
+      typical: validPoints(chart.typical, defaults.typical),
+      mainVisibleUntil: typeof chart.mainVisibleUntil === "number" ? chart.mainVisibleUntil : -1,
+      typicalVisibleUntil: typeof chart.typicalVisibleUntil === "number" ? chart.typicalVisibleUntil : -1,
+      yTop: typeof chart.yTop === "string" ? chart.yTop : defaults.yTop,
+      yMid: typeof chart.yMid === "string" ? chart.yMid : defaults.yMid,
+      xLabels: labels,
+    };
+  };
+  return {
+    summary: normalize("summary"),
+    impact: normalize("impact"),
+    sources: normalize("sources"),
+    actions: normalize("actions"),
+    interactions: normalize("interactions"),
+    audience: normalize("audience"),
+    audienceDetails: normalize("audienceDetails"),
+  };
+}
+
 type ViewsTemplate = {
   id: string;
   name: string;
@@ -387,6 +451,7 @@ const defaultData = {
   viewsTypical: defaultViewsTypical,
   watch: defaultWatch,
   likesOverTime: defaultLikes,
+  sectionCharts: DEFAULT_SECTION_CHARTS,
   viewsMainVisibleUntil: -1,
   viewsTypicalVisibleUntil: -1,
   watchVisibleUntil: -1,
@@ -630,6 +695,7 @@ function useLocalData() {
         const restoredData = {
           ...defaultData,
           ...stored,
+          sectionCharts: normalizeSectionCharts(stored.sectionCharts),
           title: stored.title === "Reel Insights"
             ? defaultData.title
             : stored.title ?? defaultData.title,
@@ -1049,6 +1115,18 @@ function ReelInsightsPage() {
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 1400);
   };
+  const updateSectionChart = (key: SectionChartKey, chart: SectionChartData) => {
+    setEditing(true);
+    set("sectionCharts", { ...data.sectionCharts, [key]: chart });
+  };
+  const renderSectionChart = (key: SectionChartKey) => (
+    <SectionEditableChart
+      chart={data.sectionCharts[key]}
+      onChange={(chart) => updateSectionChart(key, chart)}
+      showHandles={editing}
+      onStartEdit={() => setEditing(true)}
+    />
+  );
   const syncedDurationFields = (endLabel: string) => {
     return {
       watchX1: endLabel,
@@ -1274,6 +1352,7 @@ function ReelInsightsPage() {
     save({
       ...defaultData,
       ...layout.data,
+      sectionCharts: normalizeSectionCharts(layout.data.sectionCharts),
       watch: resamplePoints(layout.data.watch ?? defaultWatch, WATCH_GRAPH_POINT_COUNT),
       watchVisibleUntil: remapVisibleUntil(
         layout.data.watchVisibleUntil ?? -1,
@@ -1579,6 +1658,7 @@ function ReelInsightsPage() {
                   onChange={(value) => set("follows", value)}
                 />
               </div>
+              {renderSectionChart("summary")}
               <div className="mt-12">
                 <SectionTitle
                   onDoubleClick={() => setIsViewsTemplateOpen(true)}
@@ -1747,6 +1827,7 @@ function ReelInsightsPage() {
                     onStatusChange={(value) => set("commentStatus", value)}
                   />
                 </div>
+                {renderSectionChart("impact")}
               </div>
               <MediaChart
                 title="How long people watched your reel"
@@ -1806,6 +1887,7 @@ function ReelInsightsPage() {
                     color={IG_PINK}
                   />
                 </div>
+                {renderSectionChart("sources")}
               </div>
             </>
           )}
@@ -1824,6 +1906,7 @@ function ReelInsightsPage() {
                   onChange={(value) => set("eProfileVisits", value)}
                 />
               </div>
+              {renderSectionChart("actions")}
               <div className="mt-6">
                 <SectionTitle>Interactions</SectionTitle>
                 <div className="mt-3 divide-y divide-white/5">
@@ -1853,6 +1936,7 @@ function ReelInsightsPage() {
                     onChange={(value) => set("eSaves", value)}
                   />
                 </div>
+                {renderSectionChart("interactions")}
               </div>
               <MediaChart title="When people liked your reel" thumb={chartThumb} onChangeThumb={() => chartFileRef.current?.click()} onTemplateRequest={() => setIsLikesTemplateOpen(true)}>
                 <EditableSingleChart
@@ -1896,6 +1980,7 @@ function ReelInsightsPage() {
                   color={IG_PURPLE}
                 />
               </div>
+              {renderSectionChart("audience")}
               <div className="mt-6">
                 <SectionTitle onDoubleClick={() => {
                   if (audTab === "Age") {
@@ -2035,6 +2120,7 @@ function ReelInsightsPage() {
                     />
                   </div>
                 )}
+                {renderSectionChart("audienceDetails")}
               </div>
             </>
           )}
@@ -2986,6 +3072,60 @@ function EditableLineChart({
     </div>
   );
 }
+
+function SectionEditableChart({ chart, onChange, showHandles, onStartEdit }: {
+  chart: SectionChartData;
+  onChange: (chart: SectionChartData) => void;
+  showHandles: boolean;
+  onStartEdit: () => void;
+}) {
+  const [editableLine, setEditableLine] = useState<"main" | "typical">("main");
+  const updateLabel = (index: number, value: string) => {
+    const xLabels = [...chart.xLabels] as [string, string, string];
+    xLabels[index] = value;
+    onChange({ ...chart, xLabels });
+  };
+  const lineButton = (line: "main" | "typical", label: string) => (
+    <button
+      key={line}
+      type="button"
+      onClick={() => { setEditableLine(line); onStartEdit(); }}
+      aria-pressed={showHandles && editableLine === line}
+      className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-[11px] text-white/80"
+    >
+      <span className="h-2 w-2 rounded-full" style={{ background: line === "main" ? "#eb22d4" : "rgba(255,255,255,.5)" }} />
+      {label}
+    </button>
+  );
+  return (
+    <div className="mt-2">
+      <EditableLineChart
+        main={chart.main}
+        typical={chart.typical}
+        onMain={(main) => onChange({ ...chart, main })}
+        onTypical={(typical) => onChange({ ...chart, typical })}
+        mainVisibleUntil={chart.mainVisibleUntil}
+        typicalVisibleUntil={chart.typicalVisibleUntil}
+        onMainVisibleUntil={(mainVisibleUntil) => onChange({ ...chart, mainVisibleUntil })}
+        onTypicalVisibleUntil={(typicalVisibleUntil) => onChange({ ...chart, typicalVisibleUntil })}
+        yTop={chart.yTop}
+        yMid={chart.yMid}
+        onYTop={(yTop) => onChange({ ...chart, yTop })}
+        onYMid={(yMid) => onChange({ ...chart, yMid })}
+        xLabelsData={chart.xLabels}
+        onXLabel={updateLabel}
+        onTemplateRequest={() => {}}
+        showHandles={showHandles}
+        editableLine={editableLine}
+      />
+      <div className="mt-1 flex items-center gap-3 text-white/80">
+        {lineButton("main", "This reel")}
+        {lineButton("typical", "Your typical reel")}
+      </div>
+    </div>
+  );
+}
+
 function EditableSingleChart({
   data,
   onChange,
