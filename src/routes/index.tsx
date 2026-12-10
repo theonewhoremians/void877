@@ -2450,7 +2450,9 @@ function TemplatePreview({ template }: { template: ViewsTemplate }) {
   return (
     <svg viewBox="0 0 120 60" className="h-14 w-full" aria-hidden="true">
       <line x1="0" y1="58" x2="120" y2="58" stroke="rgba(255,255,255,.12)" />
+      <path d={pathFromPoints(previewPoints(template.typical, template.typicalVisibleUntil), 120, template.typical.length)} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="4" strokeDasharray="5 4" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.24" transform="translate(0 2)" style={{ filter: "blur(2px)" }} aria-hidden="true" />
       <path d={pathFromPoints(previewPoints(template.typical, template.typicalVisibleUntil), 120, template.typical.length)} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={pathFromPoints(previewPoints(template.main, template.mainVisibleUntil), 120, template.main.length)} fill="none" stroke="#eb22d4" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.24" transform="translate(0 2)" style={{ filter: "blur(2px)" }} aria-hidden="true" />
       <path d={pathFromPoints(previewPoints(template.main, template.mainVisibleUntil), 120, template.main.length)} fill="none" stroke="#eb22d4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -2532,6 +2534,7 @@ function WatchTemplatePreview({ template }: { template: WatchTemplate }) {
   return (
     <svg viewBox="0 0 120 60" className="h-14 w-full" aria-hidden="true">
       <line x1="0" y1="57" x2="120" y2="57" stroke="rgba(255,255,255,.12)" />
+      <path d={pathFromPoints(points, 120, template.points.length)} fill="none" stroke="#eb22d4" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" strokeOpacity="0.24" transform="translate(0 2)" style={{ filter: "blur(2px)" }} aria-hidden="true" />
       <path d={pathFromPoints(points, 120, template.points.length)} fill="none" stroke="#eb22d4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -3018,6 +3021,19 @@ function EditableLineChart({
           d={pathFromPoints(displayedTypical, width, typical.length)}
           fill="none"
           stroke="rgba(255,255,255,0.4)"
+          strokeWidth="4.5"
+          strokeDasharray="6 6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity="0.24"
+          transform="translate(0 2)"
+          style={{ filter: "blur(2px)" }}
+          aria-hidden="true"
+        />
+        <path
+          d={pathFromPoints(displayedTypical, width, typical.length)}
+          fill="none"
+          stroke="rgba(255,255,255,0.4)"
           strokeWidth="2.5"
           strokeDasharray="6 6"
           strokeLinecap="round"
@@ -3037,6 +3053,18 @@ function EditableLineChart({
               onPointerDown={startPoint("typical", index)}
             />
           ))}
+        <path
+          d={pathFromPoints(displayedMain, width, main.length)}
+          fill="none"
+          stroke="#eb22d4"
+          strokeWidth="5.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity="0.24"
+          transform="translate(0 2)"
+          style={{ filter: "blur(2px)" }}
+          aria-hidden="true"
+        />
         <path
           d={pathFromPoints(displayedMain, width, main.length)}
           fill="none"
@@ -3270,6 +3298,18 @@ function EditableSingleChart({
           x2={width}
           y2={height - 10}
           stroke="rgba(255,255,255,0.08)"
+        />
+        <path
+          d={pathFromPoints(displayedData, width, data.length)}
+          fill="none"
+          stroke="#eb22d4"
+          strokeWidth="6.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeOpacity="0.24"
+          transform="translate(0 2)"
+          style={{ filter: "blur(2px)" }}
+          aria-hidden="true"
         />
         <path
           d={pathFromPoints(displayedData, width, data.length)}

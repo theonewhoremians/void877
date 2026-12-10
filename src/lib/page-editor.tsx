@@ -559,6 +559,7 @@ function EditableLineGraph({
     >
       <rect x="0" y="0" width={width} height={height} fill="transparent" pointerEvents="all" />
       {guides.map((y) => <line key={y} x1="0" y1={y} x2={width} y2={y} stroke="rgba(255,255,255,.09)" />)}
+      <path d={path} fill="none" stroke={PRIMARY_PINK} strokeWidth={strokeWidth + 2} strokeOpacity="0.24" strokeLinecap="round" strokeLinejoin="round" transform="translate(0 2)" style={{ filter: "blur(2px)" }} aria-hidden="true" />
       <path d={path} fill="none" stroke={PRIMARY_PINK} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
       {points.map((point, index) => {
         const cx = ((width - 1) * index) / (points.length - 1);
