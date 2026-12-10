@@ -1948,6 +1948,7 @@ function ReelInsightsPage() {
                   visibleUntil={data.likesVisibleUntil}
                   onVisibleUntil={(value) => set("likesVisibleUntil", value)}
                   showHandles={editing}
+                  showNavigation
                   yTop={data.likesYTop}
                   yMid={data.likesYMid}
                   onYTop={(value) => set("likesYTop", value)}
@@ -3132,6 +3133,7 @@ function EditableSingleChart({
   visibleUntil,
   onVisibleUntil,
   showHandles = true,
+  showNavigation = false,
   yTop,
   yMid,
   onYTop,
@@ -3145,6 +3147,7 @@ function EditableSingleChart({
   visibleUntil: number;
   onVisibleUntil: (value: number) => void;
   showHandles?: boolean;
+  showNavigation?: boolean;
   yTop: string;
   yMid: string;
   onYTop: (value: string) => void;
@@ -3159,6 +3162,7 @@ function EditableSingleChart({
     onVisibleUntil(visibleUntil === index ? -1 : index);
   });
   const displayedData = visibleUntil < 0 ? data : data.slice(0, visibleUntil + 1);
+  const [navigationFraction, setNavigationFraction] = useState<number | null>(null);
   const templatePointers = useRef(new Map<number, { x: number; y: number }>());
   const templateTimer = useRef<number | null>(null);
   const clearTemplateTimer = () => {
@@ -3177,11 +3181,18 @@ function EditableSingleChart({
   };
   const startPointDrag = (event: React.PointerEvent<SVGSVGElement>) => {
     trackTemplatePointer(event);
+    updateNavigation(event);
     if (!showHandles || templatePointers.current.size >= 2) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const index = Math.round(fraction * (data.length - 1));
     drag.onPointerDown(index)(event);
+  };
+  const updateNavigation = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!showNavigation || !svgRef.current) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    if (!rect.width) return;
+    setNavigationFraction(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)));
   };
   const moveTemplatePointer = (event: React.PointerEvent<SVGSVGElement>) => {
     const start = templatePointers.current.get(event.pointerId);
@@ -3191,6 +3202,30 @@ function EditableSingleChart({
     templatePointers.current.delete(pointerId);
     if (templatePointers.current.size < 2) clearTemplateTimer();
   };
+  const navigation = navigationFraction === null ? null : (() => {
+    const x = navigationFraction * width;
+    const lastVisibleIndex = Math.max(0, displayedData.length - 1);
+    const pointPosition = Math.min(navigationFraction * (data.length - 1), lastVisibleIndex);
+    const pointIndex = Math.floor(pointPosition);
+    const nextIndex = Math.min(lastVisibleIndex, pointIndex + 1);
+    const ratio = pointPosition - pointIndex;
+    const pointY = displayedData[pointIndex] ?? height - 10;
+    const nextY = displayedData[nextIndex] ?? height - 10;
+    const y = pointY + (nextY - pointY) * ratio;
+    const yTopValue = Number(yTop.replace(/[^\d.]/g, "")) || 0;
+    const yUnit = yTop.replace(/[\d,.\s]/g, "");
+    const value = Math.max(0, Math.min(yTopValue, ((height - 10 - y) / (height - 20)) * yTopValue));
+    const formattedValue = Number.isInteger(value) ? String(value) : value.toFixed(1);
+    const valueLabel = formattedValue + yUnit;
+    const firstTime = parseGraphDuration(xLabelsData[0] ?? "");
+    const lastTime = parseGraphDuration(xLabelsData[xLabelsData.length - 1] ?? "");
+    const timeLabel = firstTime !== null && lastTime !== null
+      ? formatGraphDuration(firstTime + (lastTime - firstTime) * navigationFraction)
+      : xLabelsData[Math.round(navigationFraction * (xLabelsData.length - 1))] ?? "";
+    const tooltipWidth = 48;
+    const tooltipX = Math.max(0, Math.min(width - tooltipWidth, x - tooltipWidth / 2));
+    return { x, valueLabel, timeLabel, tooltipX };
+  })();
   return (
     <div className="relative mt-6 h-[112px] select-none">
       <div className="absolute left-0 top-0 h-[calc(100%-1.5rem)] w-10 text-[11px] text-white/50">
@@ -3210,10 +3245,10 @@ function EditableSingleChart({
         preserveAspectRatio="none"
         className="absolute inset-0 left-10 right-0 h-[calc(100%-1.5rem)] w-[calc(100%-2.5rem)] touch-none"
         onPointerDown={startPointDrag}
-        onPointerMove={(event) => { moveTemplatePointer(event); if (templatePointers.current.size < 2) drag.onPointerMove(event); }}
+        onPointerMove={(event) => { moveTemplatePointer(event); updateNavigation(event); if (templatePointers.current.size < 2) drag.onPointerMove(event); }}
         onPointerUp={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); }}
-        onPointerLeave={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); }}
-        onPointerCancel={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); }}
+        onPointerLeave={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); if (event.pointerType === "mouse") setNavigationFraction(null); }}
+        onPointerCancel={(event) => { releaseTemplatePointer(event.pointerId); drag.onPointerUp(); setNavigationFraction(null); }}
       >
         <line
           x1="0"
@@ -3258,6 +3293,14 @@ function EditableSingleChart({
               style={{ cursor: "ns-resize" }}
             />
           ))}
+        {showNavigation && navigation ? (
+          <g pointerEvents="none" aria-hidden="true">
+            <line x1={navigation.x} y1="35" x2={navigation.x} y2={height - 10} stroke="rgba(255,255,255,0.55)" strokeWidth="1.2" strokeDasharray="3 3" />
+            <rect x={navigation.tooltipX} y="0" width="48" height="31" rx="8" fill="#2b3036" />
+            <text x={navigation.tooltipX + 24} y="12" textAnchor="middle" fill="white" fontSize="8" fontWeight="600">{navigation.valueLabel}</text>
+            <text x={navigation.tooltipX + 24} y="23" textAnchor="middle" fill="rgba(255,255,255,0.72)" fontSize="7">{navigation.timeLabel}</text>
+          </g>
+        ) : null}
       </svg>
       <div className="absolute bottom-0 left-10 right-0 flex justify-between text-[11px] text-white/50">
         {xLabelsData.map((label, index) => (
